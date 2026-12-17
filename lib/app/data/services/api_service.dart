@@ -9,6 +9,7 @@ import '../../routes/app_routes.dart';
 import '../models/auth_tokens_model.dart';
 import '../models/breed_model.dart';
 import '../models/cow_model.dart';
+import '../models/cow_pregnant_report_model.dart';
 import '../models/department_model.dart';
 import '../models/department_summary_model.dart';
 import '../models/feed_item_model.dart';
@@ -885,7 +886,11 @@ class ApiService extends getx.GetxService {
   // -------------------------------------------------------------
   // TYPES MASTER
   // -------------------------------------------------------------
-  Future<List<TypeModel>> getTypes({String? gaushalaId, String? tag}) async {
+  Future<List<TypeModel>> getTypes({
+    String? gaushalaId,
+    String? tag,
+    String? gender,
+  }) async {
     final cleanGaushalaId = gaushalaId?.trim();
     if (cleanGaushalaId == null || cleanGaushalaId.isEmpty || cleanGaushalaId == 'all') {
       return <TypeModel>[];
@@ -896,6 +901,9 @@ class ApiService extends getx.GetxService {
     };
     if (tag != null && tag.trim().isNotEmpty && tag.trim().toLowerCase() != 'all') {
       queryParameters['tag'] = tag.trim();
+    }
+    if (gender != null && gender.trim().isNotEmpty && gender.trim().toLowerCase() != 'all') {
+      queryParameters['gender'] = gender.trim().toLowerCase();
     }
 
     final response = await _dio.get(
@@ -1655,6 +1663,121 @@ class ApiService extends getx.GetxService {
       requestOptions: response.requestOptions,
       response: response,
       message: 'Failed to export cattle report Excel spreadsheet.',
+    );
+  }
+
+  /// Fetches the Cattle Type & Pregnant Report (Shed-wise Pregnant Cattle List).
+  /// GET /api/v1/cows/pregnant-report
+  Future<CowPregnantReportModel> fetchCowPregnantReport({
+    required String gaushalaId,
+    String? typeId,
+    String? type,
+    String? shedId,
+    String? shedNumber,
+    String? date,
+  }) async {
+    final Map<String, dynamic> queryParameters = {};
+    if (gaushalaId.trim().isNotEmpty) {
+      queryParameters['gaushalaId'] = gaushalaId.trim();
+    }
+    if (typeId != null && typeId.trim().isNotEmpty) {
+      queryParameters['typeId'] = typeId.trim();
+    }
+    if (type != null && type.trim().isNotEmpty) {
+      queryParameters['type'] = type.trim();
+    }
+    if (shedId != null && shedId.trim().isNotEmpty) {
+      queryParameters['shedId'] = shedId.trim();
+    }
+    if (shedNumber != null && shedNumber.trim().isNotEmpty) {
+      queryParameters['shedNumber'] = shedNumber.trim();
+    }
+    if (date != null && date.trim().isNotEmpty) {
+      queryParameters['date'] = date.trim();
+    }
+
+    final response = await _dio.get(
+      '/cows/pregnant-report',
+      queryParameters: queryParameters.isNotEmpty ? queryParameters : null,
+    );
+
+    if (response.statusCode == 200 && response.data != null) {
+      final Map<String, dynamic> raw = response.data is Map<String, dynamic>
+          ? response.data as Map<String, dynamic>
+          : Map<String, dynamic>.from(response.data as Map);
+      final dynamic payload = raw['data'] ?? raw;
+      if (payload is Map) {
+        return CowPregnantReportModel.fromJson(
+          Map<String, dynamic>.from(payload),
+        );
+      }
+    }
+
+    return const CowPregnantReportModel();
+  }
+
+  /// Exports the Cattle Type & Pregnant Report to Excel (.xlsx).
+  /// GET /api/v1/cows/pregnant-report/export-excel
+  Future<ExcelExportResult> exportCowPregnantReportExcel({
+    required String gaushalaId,
+    String? typeId,
+    String? type,
+    String? shedId,
+    String? shedNumber,
+    String? date,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final Map<String, dynamic> queryParameters = {};
+    if (gaushalaId.trim().isNotEmpty) {
+      queryParameters['gaushalaId'] = gaushalaId.trim();
+    }
+    if (typeId != null && typeId.trim().isNotEmpty) {
+      queryParameters['typeId'] = typeId.trim();
+    }
+    if (type != null && type.trim().isNotEmpty) {
+      queryParameters['type'] = type.trim();
+    }
+    if (shedId != null && shedId.trim().isNotEmpty) {
+      queryParameters['shedId'] = shedId.trim();
+    }
+    if (shedNumber != null && shedNumber.trim().isNotEmpty) {
+      queryParameters['shedNumber'] = shedNumber.trim();
+    }
+    if (date != null && date.trim().isNotEmpty) {
+      queryParameters['date'] = date.trim();
+    }
+
+    final response = await _dio.get<List<int>>(
+      '/cows/pregnant-report/export-excel',
+      queryParameters: queryParameters.isNotEmpty ? queryParameters : null,
+      options: Options(
+        responseType: ResponseType.bytes,
+      ),
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    if (response.statusCode == 200 && response.data != null) {
+      final String datePart = (date != null && date.trim().isNotEmpty)
+          ? date.trim()
+          : DateFormat('yyyy-MM-dd').format(DateTime.now());
+      String fileName = 'Pregnant_Cattle_List_$datePart.xlsx';
+      final disposition = response.headers.value('content-disposition');
+      if (disposition != null) {
+        final match = RegExp(r'filename="?([^";]+)"?').firstMatch(disposition);
+        if (match != null && match.group(1) != null) {
+          fileName = match.group(1)!;
+        }
+      }
+      return ExcelExportResult(
+        bytes: response.data!,
+        fileName: fileName,
+      );
+    }
+
+    throw DioException(
+      requestOptions: response.requestOptions,
+      response: response,
+      message: 'Failed to export Pregnant Cattle Report Excel spreadsheet.',
     );
   }
 

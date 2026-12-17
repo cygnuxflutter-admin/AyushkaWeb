@@ -4,11 +4,12 @@ import 'package:intl/intl.dart';
 import 'package:ayushka/app/core/widgets/custom_snackbar.dart';
 import 'package:ayushka/app/data/services/gaushala_session_service.dart';
 import 'package:ayushka/app/data/services/storage_service.dart';
+import 'package:ayushka/app/data/models/shed_model.dart';
 import 'package:ayushka/app/data/models/user_model.dart';
 import 'package:ayushka/app/routes/app_routes.dart';
 import '../models/milk_matrix_model.dart';
 import '../services/milk_api_service.dart';
-import '../utils/milk_matrix_excel_exporter.dart';
+import '../utils/milk_matrix_pdf_exporter.dart';
 
 /// Controller for Milk Summary (Filtered) Matrix Screen
 class MilkSummaryController extends GetxController {
@@ -67,6 +68,13 @@ class MilkSummaryController extends GetxController {
   final RxString searchQuery = ''.obs;
 
   // ---------------------------------------------------------------------------
+  // SHED NUMBER FILTER
+  // ---------------------------------------------------------------------------
+  final RxnString selectedShedNumber = RxnString();
+  final RxList<ShedModel> availableSheds = <ShedModel>[].obs;
+  final RxBool isLoadingSheds = false.obs;
+
+  // ---------------------------------------------------------------------------
   // VIEW MODES & DISPLAY OPTIONS (HORIZ / VERTICAL SCROLL REDUCTION)
   // ---------------------------------------------------------------------------
   /// 'all_shifts' (Morning, Evening, Total) | 'total_only' (Daily Total only - fits 7 days on screen)
@@ -107,10 +115,13 @@ class MilkSummaryController extends GetxController {
     super.onInit();
     // Default to last 7 days
     applyPreset('7_days', fetchAfter: false);
+    fetchSheds();
     fetchMatrixData();
 
     // Listen to Gaushala changes
     _gaushalaWorker = ever(_gaushalaService.selectedGaushala, (_) {
+      selectedShedNumber.value = null;
+      fetchSheds();
       fetchMatrixData();
     });
   }
@@ -129,7 +140,14 @@ class MilkSummaryController extends GetxController {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
-    if (preset == '7_days') {
+    if (preset == 'today') {
+      startDate.value = today;
+      endDate.value = today;
+    } else if (preset == 'yesterday') {
+      final yesterday = today.subtract(const Duration(days: 1));
+      startDate.value = yesterday;
+      endDate.value = yesterday;
+    } else if (preset == '7_days') {
       startDate.value = today.subtract(const Duration(days: 6));
       endDate.value = today;
     } else if (preset == '15_days') {
@@ -218,6 +236,39 @@ class MilkSummaryController extends GetxController {
   }
 
   // ---------------------------------------------------------------------------
+  // SHEDS FETCH & FILTER ACTIONS
+  // ---------------------------------------------------------------------------
+  Future<void> fetchSheds() async {
+    isLoadingSheds.value = true;
+    try {
+      final List<ShedModel> sheds = await _apiService.getSheds(
+        gaushalaId: currentGaushalaId.isNotEmpty ? currentGaushalaId : null,
+      );
+      final List<ShedModel> sorted = List<ShedModel>.from(sheds)
+        ..sort((a, b) => naturalCompare(a.display, b.display));
+      availableSheds.assignAll(sorted);
+    } catch (_) {
+      availableSheds.clear();
+    } finally {
+      isLoadingSheds.value = false;
+    }
+  }
+
+  void setShedNumber(String? shedNumber) {
+    final String? normalized =
+        (shedNumber == null || shedNumber.trim().isEmpty)
+            ? null
+            : shedNumber.trim();
+    if (selectedShedNumber.value == normalized) return;
+    selectedShedNumber.value = normalized;
+    fetchMatrixData();
+  }
+
+  void clearShedFilter() {
+    setShedNumber(null);
+  }
+
+  // ---------------------------------------------------------------------------
   // FETCH MATRIX DATA FROM BACKEND
   // ---------------------------------------------------------------------------
   Future<void> fetchMatrixData() async {
@@ -241,6 +292,7 @@ class MilkSummaryController extends GetxController {
         endDate: endDateFormatted,
         gaushalaId: currentGaushalaId.isNotEmpty ? currentGaushalaId : null,
         includeAllCows: true,
+        shedNumber: selectedShedNumber.value,
       );
 
       rawMatrixData.value = res;
@@ -459,9 +511,42 @@ class MilkSummaryController extends GetxController {
   }
 
   // ---------------------------------------------------------------------------
-  // CLIENT-SIDE EXCEL EXPORT
+  // CLIENT-SIDE PDF EXPORT
   // ---------------------------------------------------------------------------
-  Future<void> exportToExcel() async {
+  final RxBool exportIncludeMorning = true.obs;
+  final RxBool exportIncludeEvening = false.obs;
+
+  void toggleExportMorning() {
+    exportIncludeMorning.value = !exportIncludeMorning.value;
+  }
+
+  void toggleExportEvening() {
+    exportIncludeEvening.value = !exportIncludeEvening.value;
+  }
+
+  String? get selectedShedName {
+    final String? num = selectedShedNumber.value?.trim();
+    if (num == null || num.isEmpty) return null;
+    final ShedModel? match = availableSheds.firstWhereOrNull(
+      (s) => s.shedNumber.trim() == num || s.display == num,
+    );
+    if (match != null) {
+      final String name = match.shedName.trim();
+      if (name.isNotEmpty) return name;
+      return match.display;
+    }
+    return num;
+  }
+
+  Future<void> exportToPdf() async {
+    if (!exportIncludeMorning.value && !exportIncludeEvening.value) {
+      CustomSnackbar.showWarning(
+        title: 'Select Shift',
+        message: 'Please select at least one shift (Morning or Evening) to download the report.',
+      );
+      return;
+    }
+
     final data = rawMatrixData.value;
     if (data == null || filteredAndSortedRows.isEmpty) {
       CustomSnackbar.showWarning(
@@ -473,23 +558,28 @@ class MilkSummaryController extends GetxController {
 
     isExporting.value = true;
     try {
-      await MilkMatrixExcelExporter.exportToExcel(
+      await MilkMatrixPdfExporter.exportToPdf(
         rows: filteredAndSortedRows,
         dates: data.dates,
         summary: activeSummary,
         startDate: startDateFormatted,
         endDate: endDateFormatted,
         gaushalaName: currentGaushalaName,
+        shedNumber: selectedShedNumber.value,
+        shedName: selectedShedName,
+        includeMorning: exportIncludeMorning.value,
+        includeEvening: exportIncludeEvening.value,
+        searchQuery: searchQuery.value,
       );
 
       CustomSnackbar.showSuccess(
         title: 'Export Successful',
-        message: 'Milk Summary (.xlsx) exported directly to your downloads.',
+        message: 'Milk Summary (.pdf) exported directly to your downloads.',
       );
     } catch (e) {
       CustomSnackbar.showError(
         title: 'Export Failed',
-        message: 'Could not generate Excel spreadsheet: $e',
+        message: 'Could not generate PDF report: $e',
       );
     } finally {
       isExporting.value = false;
