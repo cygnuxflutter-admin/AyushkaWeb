@@ -5,6 +5,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import 'package:ayushka/app/core/values/app_colors.dart';
 import 'package:ayushka/app/core/widgets/custom_loader.dart';
+import 'package:ayushka/app/data/models/shed_model.dart';
 import '../../controllers/milk_summary_controller.dart';
 import 'custom_date_range_picker_dialog.dart';
 
@@ -51,44 +52,52 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             alignment: WrapAlignment.spaceBetween,
             children: [
-              // Main Interactive Date Range Trigger Pill & Nudge Arrows
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              // Main Interactive Date Range Trigger Pill & Nudge Arrows + Shed Filter
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  // Previous Period Nudge
-                  IconButton(
-                    icon: const Icon(Icons.chevron_left_rounded, size: 20),
-                    tooltip: 'Previous Period',
-                    visualDensity: VisualDensity.compact,
-                    style: IconButton.styleFrom(
-                      backgroundColor: isDark ? AppColors.cardDark : AppColors.backgroundLight,
-                      side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onPressed: controller.shiftPreviousPeriod,
-                  ),
-                  const SizedBox(width: 6),
-
-                  // Interactive Date Range Button
-                  _buildInteractiveDateRangeButton(context, isDark),
-
-                  const SizedBox(width: 6),
-
-                  // Next Period Nudge
-                  Obx(() {
-                    final canNext = controller.canShiftNext;
-                    return IconButton(
-                      icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                      tooltip: canNext ? 'Next Period' : 'Already at current period',
-                      visualDensity: VisualDensity.compact,
-                      style: IconButton.styleFrom(
-                        backgroundColor: isDark ? AppColors.cardDark : AppColors.backgroundLight,
-                        side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Previous Period Nudge
+                      IconButton(
+                        icon: const Icon(Icons.chevron_left_rounded, size: 20),
+                        tooltip: 'Previous Period',
+                        visualDensity: VisualDensity.compact,
+                        style: IconButton.styleFrom(
+                          backgroundColor: isDark ? AppColors.cardDark : AppColors.backgroundLight,
+                          side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        onPressed: controller.shiftPreviousPeriod,
                       ),
-                      onPressed: canNext ? controller.shiftNextPeriod : null,
-                    );
-                  }),
+                      const SizedBox(width: 6),
+
+                      // Interactive Date Range Button
+                      _buildInteractiveDateRangeButton(context, isDark),
+
+                      const SizedBox(width: 6),
+
+                      // Next Period Nudge
+                      Obx(() {
+                        final canNext = controller.canShiftNext;
+                        return IconButton(
+                          icon: const Icon(Icons.chevron_right_rounded, size: 20),
+                          tooltip: canNext ? 'Next Period' : 'Already at current period',
+                          visualDensity: VisualDensity.compact,
+                          style: IconButton.styleFrom(
+                            backgroundColor: isDark ? AppColors.cardDark : AppColors.backgroundLight,
+                            side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          onPressed: canNext ? controller.shiftNextPeriod : null,
+                        );
+                      }),
+                    ],
+                  ),
+                  _buildShedFilterDropdown(isDark),
                 ],
               ),
 
@@ -97,6 +106,8 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
+                  _buildPresetChip('today', 'Today', isDark),
+                  _buildPresetChip('yesterday', 'Yesterday', isDark),
                   _buildPresetChip('7_days', '7 Days', isDark),
                   _buildPresetChip('15_days', '15 Days', isDark),
                   _buildPresetChip('30_days', '30 Days', isDark),
@@ -288,11 +299,37 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                     );
                   }),
 
-                  // Download Excel Button
+                  // PDF Shift Selection Toggles (Morning / Evening) + Download PDF Button
+                  Obx(() {
+                    final bool morningOn = controller.exportIncludeMorning.value;
+                    final bool eveningOn = controller.exportIncludeEvening.value;
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildShiftToggleButton(
+                          label: 'Morning',
+                          isSelected: morningOn,
+                          icon: PhosphorIconsRegular.sunHorizon,
+                          onTap: controller.toggleExportMorning,
+                          isDark: isDark,
+                        ),
+                        const SizedBox(width: 6),
+                        _buildShiftToggleButton(
+                          label: 'Evening',
+                          isSelected: eveningOn,
+                          icon: PhosphorIconsRegular.moonStars,
+                          onTap: controller.toggleExportEvening,
+                          isDark: isDark,
+                        ),
+                      ],
+                    );
+                  }),
+
+                  // Download PDF Button
                   Obx(() {
                     final bool isExporting = controller.isExporting.value;
                     return ElevatedButton.icon(
-                      onPressed: isExporting ? null : controller.exportToExcel,
+                      onPressed: isExporting ? null : controller.exportToPdf,
                       icon: isExporting
                           ? const SizedBox(
                               width: 15,
@@ -302,9 +339,9 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                                 valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                               ),
                             )
-                          : const Icon(PhosphorIconsRegular.fileXls, size: 17),
+                          : const Icon(PhosphorIconsRegular.filePdf, size: 17),
                       label: Text(
-                        isExporting ? 'Exporting...' : 'Download (.xlsx)',
+                        isExporting ? 'Exporting...' : 'Download PDF',
                         style: const TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 13,
@@ -563,6 +600,185 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _buildShiftToggleButton({
+    required String label,
+    required bool isSelected,
+    required IconData icon,
+    required VoidCallback onTap,
+    required bool isDark,
+  }) {
+    return Tooltip(
+      message: isSelected
+          ? '$label shift included in PDF (click to turn OFF)'
+          : '$label shift excluded from PDF (click to turn ON)',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 11),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? AppColors.primary
+                : (isDark ? AppColors.cardDark : AppColors.backgroundLight),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isSelected
+                  ? AppColors.primary
+                  : (isDark ? AppColors.borderDark : AppColors.borderLight),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isSelected ? Icons.check_circle_rounded : icon,
+                size: 15,
+                color: isSelected
+                    ? Colors.white
+                    : (isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: isSelected
+                      ? Colors.white
+                      : (isDark ? AppColors.textSecondaryDark : AppColors.textPrimaryLight),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildShedFilterDropdown(bool isDark) {
+    return Obx(() {
+      final List<ShedModel> sheds = controller.availableSheds;
+      final String? selected = controller.selectedShedNumber.value;
+      final bool isFiltered = selected != null && selected.isNotEmpty;
+
+      // Deduplicate by shedNumber/display so DropdownButton never has duplicate values
+      final Map<String, String> shedLabels = <String, String>{};
+      for (final shed in sheds) {
+        final String value = shed.shedNumber.trim().isNotEmpty
+            ? shed.shedNumber.trim()
+            : shed.display;
+        if (value.isEmpty || shedLabels.containsKey(value)) continue;
+        final String name = shed.shedName.trim();
+        final String label =
+            (name.isNotEmpty && name.toUpperCase() != value.toUpperCase())
+                ? '$value - $name'
+                : value;
+        shedLabels[value] = label;
+      }
+
+      final String? activeValue =
+          (selected != null && shedLabels.containsKey(selected))
+              ? selected
+              : null;
+
+      return Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: isFiltered
+              ? AppColors.primary.withValues(alpha: 0.08)
+              : (isDark ? AppColors.cardDark : AppColors.backgroundLight),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isFiltered
+                ? AppColors.primary.withValues(alpha: 0.5)
+                : (isDark ? AppColors.borderDark : AppColors.borderLight),
+            width: isFiltered ? 1.2 : 1.0,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              PhosphorIconsRegular.barn,
+              size: 16,
+              color: isFiltered
+                  ? AppColors.primary
+                  : (isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight),
+            ),
+            const SizedBox(width: 8),
+            DropdownButtonHideUnderline(
+              child: DropdownButton<String?>(
+                value: activeValue,
+                isDense: true,
+                menuMaxHeight: 280,
+                icon: Icon(
+                  Icons.arrow_drop_down_rounded,
+                  size: 20,
+                  color: isFiltered
+                      ? AppColors.primary
+                      : (isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight),
+                ),
+                dropdownColor: isDark ? AppColors.surfaceDark : Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 12.5,
+                  fontWeight: isFiltered ? FontWeight.w600 : FontWeight.w500,
+                  color: isFiltered
+                      ? AppColors.primary
+                      : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight),
+                ),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text(
+                      'All Sheds',
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    ),
+                  ),
+                  ...shedLabels.entries.map(
+                    (entry) => DropdownMenuItem<String?>(
+                      value: entry.key,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 220),
+                        child: Text(
+                          entry.value,
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                onChanged: (val) => controller.setShedNumber(val),
+              ),
+            ),
+            if (isFiltered) ...[
+              const SizedBox(width: 4),
+              InkWell(
+                onTap: controller.clearShedFilter,
+                borderRadius: BorderRadius.circular(12),
+                child: const Padding(
+                  padding: EdgeInsets.all(2),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 15,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    });
   }
 
   Future<void> _openCustomCalendarDialog(BuildContext context) async {

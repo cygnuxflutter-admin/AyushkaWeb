@@ -1,16 +1,35 @@
+import 'dart:convert';
+
+import 'package:archive/archive.dart';
 import 'package:intl/intl.dart';
 import 'package:syncfusion_flutter_xlsio/xlsio.dart';
+
 import 'package:ayushka/app/core/utils/file_download_helper.dart';
 import '../models/milk_matrix_model.dart';
 
-/// Client-Side Excel (.xlsx) Exporter for Milk Summary Matrix
-/// Includes Before/After Today vs Yesterday Variance calculation.
+/// Client-Side Excel (.xlsx) Exporter for Milk Production Report.
+///
+/// Generates an A4 Portrait printable two-table side-by-side report:
+/// - Left Table: records 1..35 (Sr No, Tag Number, Morning, Evening)
+/// - Right Table: records 36..70 (Sr No, Tag Number, Morning, Evening)
+/// - Repeats the two-table layout on subsequent printed pages when > 70 records
+/// - Sorts cows descending by total milk (Morning + Evening)
+/// - Displays Morning & Evening totals at the bottom of the report
 class MilkMatrixExcelExporter {
   MilkMatrixExcelExporter._();
 
-  /// Exports the provided matrix rows and summary to a structured Excel spreadsheet
-  /// with 2-tier headers, Day-Over-Day Variance (Today vs Yesterday),
-  /// custom cell styles, thin borders, and automated download.
+  static const int recordsPerTable = 35;
+  static const int recordsPerPage = recordsPerTable * 2; // 70
+
+  static const String _titleFillColor = '#EDEDED';
+  static const String _headerFillColor = '#F2F2F2';
+  static const String _dataFillColor = '#FFFFFF';
+  static const String _totalFillColor = '#F2F2F2';
+  static const String _textColor = '#000000';
+  static const String _borderColor = '#333333';
+
+  /// Exports the filtered milk records to an A4-formatted Excel (.xlsx) report
+  /// and triggers a browser/client file download.
   static Future<void> exportToExcel({
     required List<MilkMatrixRow> rows,
     required List<String> dates,
@@ -18,375 +37,568 @@ class MilkMatrixExcelExporter {
     required String startDate,
     required String endDate,
     String? gaushalaName,
+    String? shedNumber,
+    String shiftFilter = 'all',
+    String searchQuery = '',
   }) async {
-    final Workbook workbook = Workbook();
-    final Worksheet sheet = workbook.worksheets[0];
-    sheet.name = 'Milk Summary';
-
-    // -------------------------------------------------------------------------
-    // 1. CHRONOLOGICAL DATES & LATEST/PREVIOUS DATE FOR VARIANCE
-    // -------------------------------------------------------------------------
-    final sortedDates = List<String>.from(dates)..sort();
-    final bool hasVariance = sortedDates.length >= 2;
-    final String? latestDate = sortedDates.isNotEmpty ? sortedDates.last : null;
-    final String? previousDate = hasVariance ? sortedDates[sortedDates.length - 2] : null;
-
-    final String todayDisplay = latestDate != null ? _formatHeaderDate(latestDate, short: true) : '';
-    final String yestDisplay = previousDate != null ? _formatHeaderDate(previousDate, short: true) : '';
-
-    // -------------------------------------------------------------------------
-    // 2. TIER 1 & TIER 2 HEADERS
-    // -------------------------------------------------------------------------
-    const int tier1Row = 1;
-    const int tier2Row = 2;
-
-    // Left frozen columns: COW, TAG, NAME
-    // Column 1: COW
-    final Range rCow = sheet.getRangeByIndex(tier1Row, 1, tier2Row, 1);
-    rCow.merge();
-    rCow.setText('COW');
-    _applyHeaderStyle(rCow);
-
-    // Column 2: TAG
-    final Range rTag = sheet.getRangeByIndex(tier1Row, 2, tier2Row, 2);
-    rTag.merge();
-    rTag.setText('TAG');
-    _applyHeaderStyle(rTag);
-
-    // Column 3: CALF / COW NAME
-    final Range rName = sheet.getRangeByIndex(tier1Row, 3, tier2Row, 3);
-    rName.merge();
-    rName.setText('NAME');
-    _applyHeaderStyle(rName);
-
-    // Grouped Date Columns
-    int colIndex = 4;
-    for (final dateStr in dates) {
-      final formattedDate = _formatHeaderDate(dateStr);
-
-      // Tier 1: Merged cell spanning Morning, Evening, Total (3 columns)
-      final Range rDate = sheet.getRangeByIndex(tier1Row, colIndex, tier1Row, colIndex + 2);
-      rDate.merge();
-      rDate.setText(formattedDate);
-      _applyHeaderStyle(rDate, isDateHeader: true);
-
-      // Tier 2: Sub-headers (MORNING, EVENING, TOTAL)
-      final Range rMorning = sheet.getRangeByIndex(tier2Row, colIndex);
-      rMorning.setText('MORNING');
-      _applySubHeaderStyle(rMorning);
-
-      final Range rEvening = sheet.getRangeByIndex(tier2Row, colIndex + 1);
-      rEvening.setText('EVENING');
-      _applySubHeaderStyle(rEvening);
-
-      final Range rTotal = sheet.getRangeByIndex(tier2Row, colIndex + 2);
-      rTotal.setText('TOTAL');
-      _applySubHeaderStyle(rTotal, isHighlight: true);
-
-      colIndex += 3;
-    }
-
-    // Optional Day-Over-Day Variance Section (Today vs Yesterday)
-    int? varianceColStart;
-    if (hasVariance) {
-      varianceColStart = colIndex;
-
-      // Tier 1: Merged Header for Variance
-      final Range rVarHeader = sheet.getRangeByIndex(tier1Row, varianceColStart, tier1Row, varianceColStart + 2);
-      rVarHeader.merge();
-      rVarHeader.setText('VARIANCE ($todayDisplay vs $yestDisplay)');
-      _applyHeaderStyle(rVarHeader, isVarianceHeader: true);
-
-      // Tier 2: BEFORE (Yesterday), AFTER (Today), and DIFF (+/-)
-      final Range rBefore = sheet.getRangeByIndex(tier2Row, varianceColStart);
-      rBefore.setText('BEFORE ($yestDisplay)');
-      _applySubHeaderStyle(rBefore);
-
-      final Range rAfter = sheet.getRangeByIndex(tier2Row, varianceColStart + 1);
-      rAfter.setText('AFTER ($todayDisplay)');
-      _applySubHeaderStyle(rAfter);
-
-      final Range rDiff = sheet.getRangeByIndex(tier2Row, varianceColStart + 2);
-      rDiff.setText('DIFF (+/-)');
-      _applySubHeaderStyle(rDiff, isHighlight: true);
-
-      colIndex += 3;
-    }
-
-    // Rightmost Column: OVERALL TOTAL (L)
-    final int totalColIndex = colIndex;
-    final Range rGrandTotal = sheet.getRangeByIndex(tier1Row, totalColIndex, tier2Row, totalColIndex);
-    rGrandTotal.merge();
-    rGrandTotal.setText('TOTAL (L)');
-    _applyHeaderStyle(rGrandTotal, isHighlight: true);
-
-    // -------------------------------------------------------------------------
-    // 3. DATA ROWS
-    // -------------------------------------------------------------------------
-    int currentRow = 3;
-    for (final row in rows) {
-      final bool isAlt = (currentRow % 2 == 0);
-      final String rowBgColor = isAlt ? '#F4F7F2' : '#FFFFFF';
-
-      // Cow Cattle ID
-      final Range cCow = sheet.getRangeByIndex(currentRow, 1);
-      cCow.setText(row.cattleId.isNotEmpty ? row.cattleId : '-');
-      _applyDataCellStyle(cCow, bgColor: rowBgColor, hAlign: HAlignType.center, isBold: true);
-
-      // Tag ID
-      final Range cTag = sheet.getRangeByIndex(currentRow, 2);
-      cTag.setText(row.tagId.isNotEmpty ? row.tagId : '-');
-      _applyDataCellStyle(cTag, bgColor: rowBgColor, hAlign: HAlignType.center);
-
-      // Calf Name
-      final Range cName = sheet.getRangeByIndex(currentRow, 3);
-      cName.setText(row.calfName.isNotEmpty ? row.calfName : '-');
-      _applyDataCellStyle(cName, bgColor: rowBgColor, hAlign: HAlignType.left);
-
-      // Shift values for each date
-      int dCol = 4;
-      for (final dateStr in dates) {
-        final entry = row.getEntryForDate(dateStr);
-
-        // Morning
-        final Range cM = sheet.getRangeByIndex(currentRow, dCol);
-        cM.setNumber(entry.morning);
-        cM.numberFormat = '0.0';
-        _applyDataCellStyle(cM, bgColor: rowBgColor, hAlign: HAlignType.right);
-
-        // Evening
-        final Range cE = sheet.getRangeByIndex(currentRow, dCol + 1);
-        cE.setNumber(entry.evening);
-        cE.numberFormat = '0.0';
-        _applyDataCellStyle(cE, bgColor: rowBgColor, hAlign: HAlignType.right);
-
-        // Daily Total (bold + subtle emerald tint)
-        final Range cT = sheet.getRangeByIndex(currentRow, dCol + 2);
-        cT.setNumber(entry.total);
-        cT.numberFormat = '0.0';
-        _applyDataCellStyle(cT, bgColor: isAlt ? '#E7EFE4' : '#EDF4EA', hAlign: HAlignType.right, isBold: true);
-
-        dCol += 3;
-      }
-
-      // Variance columns (Before, After, Diff)
-      if (hasVariance && varianceColStart != null) {
-        final yestVal = row.getEntryForDate(previousDate!).total;
-        final todayVal = row.getEntryForDate(latestDate!).total;
-        final diff = todayVal - yestVal;
-
-        // BEFORE (Yesterday)
-        final Range cBefore = sheet.getRangeByIndex(currentRow, varianceColStart);
-        cBefore.setNumber(yestVal);
-        cBefore.numberFormat = '0.00';
-        _applyDataCellStyle(cBefore, bgColor: rowBgColor, hAlign: HAlignType.right);
-
-        // AFTER (Today)
-        final Range cAfter = sheet.getRangeByIndex(currentRow, varianceColStart + 1);
-        cAfter.setNumber(todayVal);
-        cAfter.numberFormat = '0.00';
-        _applyDataCellStyle(cAfter, bgColor: rowBgColor, hAlign: HAlignType.right);
-
-        // DIFF (+/-) formatted like: "+ ( 0.66 )" or "- ( 23.00 )"
-        final Range cDiff = sheet.getRangeByIndex(currentRow, varianceColStart + 2);
-        final diffStr = row.formatDailyVariance(latestDate, previousDate);
-        cDiff.setText(diffStr);
-        final bool isPositive = diff >= 0;
-        final String diffBg = isPositive ? (isAlt ? '#E4F4E1' : '#EBF7E9') : (isAlt ? '#FDE9E7' : '#FDF0EE');
-        final String diffTextColor = isPositive ? '#165B12' : '#C5221F';
-        _applyDataCellStyle(
-          cDiff,
-          bgColor: diffBg,
-          textColor: diffTextColor,
-          hAlign: HAlignType.center,
-          isBold: true,
-        );
-      }
-
-      // Cow's Grand Total across date range
-      final Range cRowTotal = sheet.getRangeByIndex(currentRow, totalColIndex);
-      cRowTotal.setNumber(row.totalMilk);
-      cRowTotal.numberFormat = '0.0';
-      _applyDataCellStyle(cRowTotal, bgColor: isAlt ? '#E1EDE0' : '#E8F3E5', hAlign: HAlignType.right, isBold: true);
-
-      currentRow++;
-    }
-
-    // -------------------------------------------------------------------------
-    // 4. BOTTOM SUMMARY ROW
-    // -------------------------------------------------------------------------
-    final int summaryRow = currentRow;
-    const String summaryBg = '#D2E5CE';
-
-    // Merged Label "TOTAL YIELD (L)" spanning columns 1 to 3
-    final Range rSumLabel = sheet.getRangeByIndex(summaryRow, 1, summaryRow, 3);
-    rSumLabel.merge();
-    rSumLabel.setText('TOTAL YIELD (L)');
-    _applyDataCellStyle(rSumLabel, bgColor: summaryBg, hAlign: HAlignType.center, isBold: true);
-
-    // Day-wise totals
-    int sCol = 4;
-    for (final dateStr in dates) {
-      final daySummary = summary.getDayTotal(dateStr);
-
-      final Range cSumM = sheet.getRangeByIndex(summaryRow, sCol);
-      cSumM.setNumber(daySummary.morning);
-      cSumM.numberFormat = '0.0';
-      _applyDataCellStyle(cSumM, bgColor: summaryBg, hAlign: HAlignType.right, isBold: true);
-
-      final Range cSumE = sheet.getRangeByIndex(summaryRow, sCol + 1);
-      cSumE.setNumber(daySummary.evening);
-      cSumE.numberFormat = '0.0';
-      _applyDataCellStyle(cSumE, bgColor: summaryBg, hAlign: HAlignType.right, isBold: true);
-
-      final Range cSumT = sheet.getRangeByIndex(summaryRow, sCol + 2);
-      cSumT.setNumber(daySummary.total);
-      cSumT.numberFormat = '0.0';
-      _applyDataCellStyle(cSumT, bgColor: '#C2DEC0', hAlign: HAlignType.right, isBold: true);
-
-      sCol += 3;
-    }
-
-    // Summary row for Variance columns
-    if (hasVariance && varianceColStart != null) {
-      final summaryYest = summary.getDayTotal(previousDate!).total;
-      final summaryToday = summary.getDayTotal(latestDate!).total;
-      final summaryDiff = summaryToday - summaryYest;
-
-      // Summary BEFORE
-      final Range sBefore = sheet.getRangeByIndex(summaryRow, varianceColStart);
-      sBefore.setNumber(summaryYest);
-      sBefore.numberFormat = '0.00';
-      _applyDataCellStyle(sBefore, bgColor: summaryBg, hAlign: HAlignType.right, isBold: true);
-
-      // Summary AFTER
-      final Range sAfter = sheet.getRangeByIndex(summaryRow, varianceColStart + 1);
-      sAfter.setNumber(summaryToday);
-      sAfter.numberFormat = '0.00';
-      _applyDataCellStyle(sAfter, bgColor: summaryBg, hAlign: HAlignType.right, isBold: true);
-
-      // Summary DIFF (+/-)
-      final Range sDiff = sheet.getRangeByIndex(summaryRow, varianceColStart + 2);
-      sDiff.setText(summary.formatDailyVariance(latestDate, previousDate));
-      final bool isPos = summaryDiff >= 0;
-      _applyDataCellStyle(
-        sDiff,
-        bgColor: isPos ? '#C2DEC0' : '#F7D6D4',
-        textColor: isPos ? '#124B0E' : '#B71C1C',
-        hAlign: HAlignType.center,
-        isBold: true,
-      );
-    }
-
-    // Grand total of all cows and all dates
-    final Range rSumGrand = sheet.getRangeByIndex(summaryRow, totalColIndex);
-    rSumGrand.setNumber(summary.totalMilk);
-    rSumGrand.numberFormat = '0.0';
-    _applyDataCellStyle(rSumGrand, bgColor: '#B3D6B0', hAlign: HAlignType.right, isBold: true);
-
-    // -------------------------------------------------------------------------
-    // 5. COLUMN WIDTHS & PADDING
-    // -------------------------------------------------------------------------
-    sheet.setColumnWidthInPixels(1, 80); // COW
-    sheet.setColumnWidthInPixels(2, 70); // TAG
-    sheet.setColumnWidthInPixels(3, 110); // NAME
-    for (int c = 4; c < totalColIndex; c++) {
-      if (hasVariance && varianceColStart != null && c >= varianceColStart) {
-        sheet.setColumnWidthInPixels(c, 100); // Variance columns (BEFORE, AFTER, DIFF)
-      } else {
-        sheet.setColumnWidthInPixels(c, 88); // Each shift column
-      }
-    }
-    sheet.setColumnWidthInPixels(totalColIndex, 95); // Grand Total
-
-    // Set row heights
-    sheet.setRowHeightInPixels(tier1Row, 28);
-    sheet.setRowHeightInPixels(tier2Row, 24);
-    for (int r = 3; r <= summaryRow; r++) {
-      sheet.setRowHeightInPixels(r, 22);
-    }
-
-    // -------------------------------------------------------------------------
-    // 6. SAVE & TRIGGER DOWNLOAD VIA WEB BLOB
-    // -------------------------------------------------------------------------
-    final List<int> bytes = workbook.saveAsStream();
-    workbook.dispose();
+    final List<int> bytes = generateExcelBytes(
+      rows: rows,
+      dates: dates,
+      startDate: startDate,
+      endDate: endDate,
+      gaushalaName: gaushalaName,
+      shiftFilter: shiftFilter,
+      searchQuery: searchQuery,
+    );
 
     final String safeStart = startDate.replaceAll(':', '-');
     final String safeEnd = endDate.replaceAll(':', '-');
-    final String fileName = 'Milk_Summary_${safeStart}_to_$safeEnd.xlsx';
+    final String fileName = safeStart == safeEnd
+        ? 'Milk_Summary_$safeStart.xlsx'
+        : 'Milk_Summary_${safeStart}_to_$safeEnd.xlsx';
 
     await FileDownloadHelper.download(
       bytes: bytes,
       fileName: fileName,
-      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      mimeType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // STYLING HELPERS
-  // ---------------------------------------------------------------------------
-
-  static void _applyHeaderStyle(
-    Range range, {
-    bool isDateHeader = false,
-    bool isHighlight = false,
-    bool isVarianceHeader = false,
+  /// Generates the formatted `.xlsx` bytes without mutating [rows].
+  static List<int> generateExcelBytes({
+    required List<MilkMatrixRow> rows,
+    required List<String> dates,
+    required String startDate,
+    required String endDate,
+    String? gaushalaName,
+    String shiftFilter = 'all',
+    String searchQuery = '',
   }) {
-    range.cellStyle.bold = true;
-    range.cellStyle.fontSize = 10;
-    range.cellStyle.fontColor = '#FFFFFF';
-    if (isVarianceHeader) {
-      range.cellStyle.backColor = '#1C4436'; // Rich dark teal-forest for variance
-    } else if (isHighlight) {
-      range.cellStyle.backColor = '#1C3E1B';
-    } else if (isDateHeader) {
-      range.cellStyle.backColor = '#243F21';
-    } else {
-      range.cellStyle.backColor = '#162514';
+    final List<_MilkReportRecord> records = _prepareReportRecords(
+      rows: rows,
+      dates: dates,
+      shiftFilter: shiftFilter,
+      searchQuery: searchQuery,
+    );
+
+    final Workbook workbook = Workbook();
+    final Worksheet sheet = workbook.worksheets[0];
+    sheet.name = 'Milk Report';
+
+    final String reportTitle = _resolveReportTitle(gaushalaName);
+    final String dateLabel = _buildHeaderDateLabel(
+      dates: dates,
+      startDate: startDate,
+      endDate: endDate,
+    );
+    final String morningHeader = '$dateLabel\nMorning';
+    final String eveningHeader = '$dateLabel\nEvening';
+
+    // -------------------------------------------------------------------------
+    // 1. COLUMN WIDTHS (9 columns: Left 1..4, Gap 5, Right 6..9)
+    // Total width = 62 + 82 + 100 + 100 + 28 + 62 + 82 + 100 + 100 = 716 px
+    // Fits cleanly within A4 Portrait printable width (~726 px at 0.35" margins)
+    // -------------------------------------------------------------------------
+    _configureColumnWidths(sheet);
+
+    // -------------------------------------------------------------------------
+    // 2. PAGED SIDE-BY-SIDE TABLES (70 RECORDS PER PAGE: 35 LEFT + 35 RIGHT)
+    // -------------------------------------------------------------------------
+    final int pageCount = records.isEmpty
+        ? 1
+        : (records.length / recordsPerPage).ceil();
+    final List<int> pageBreakAfterRows = <int>[];
+
+    int currentRow = 1;
+
+    for (int pageIdx = 0; pageIdx < pageCount; pageIdx++) {
+      final int pageStart = pageIdx * recordsPerPage;
+      final int pageEnd = (pageStart + recordsPerPage) < records.length
+          ? pageStart + recordsPerPage
+          : records.length;
+      final List<_MilkReportRecord> pageRecords = pageStart < pageEnd
+          ? records.sublist(pageStart, pageEnd)
+          : const <_MilkReportRecord>[];
+
+      final int leftEnd = pageRecords.length < recordsPerTable
+          ? pageRecords.length
+          : recordsPerTable;
+      final List<_MilkReportRecord> leftRecords = pageRecords.sublist(
+        0,
+        leftEnd,
+      );
+      final List<_MilkReportRecord> rightRecords =
+          pageRecords.length > recordsPerTable
+          ? pageRecords.sublist(recordsPerTable)
+          : const <_MilkReportRecord>[];
+
+      // Page Title Banner (A..I merged)
+      final int titleRow = currentRow;
+      final Range rTitle = sheet.getRangeByIndex(titleRow, 1, titleRow, 9);
+      rTitle.merge();
+      rTitle.setText(reportTitle);
+      _applyTitleStyle(rTitle);
+      sheet.setRowHeightInPixels(titleRow, 30);
+      currentRow++;
+
+      // Left & Right Table Column Headers
+      final int headerRow = currentRow;
+      _writeTableHeader(
+        sheet: sheet,
+        row: headerRow,
+        startCol: 1,
+        morningHeader: morningHeader,
+        eveningHeader: eveningHeader,
+      );
+      _writeTableHeader(
+        sheet: sheet,
+        row: headerRow,
+        startCol: 6,
+        morningHeader: morningHeader,
+        eveningHeader: eveningHeader,
+      );
+      final double headerHeight = dateLabel.contains('\n') ? 60.0 : 50.0;
+      sheet.setRowHeightInPixels(headerRow, headerHeight);
+      currentRow++;
+
+      // Aligned Data Rows (both tables share identical row count per page block)
+      final int blockRowCount = leftRecords.length;
+      for (int i = 0; i < blockRowCount; i++) {
+        final int dataRow = currentRow;
+
+        final _MilkReportRecord leftItem = leftRecords[i];
+        _writeDataRow(
+          sheet: sheet,
+          row: dataRow,
+          startCol: 1,
+          serialNo: pageStart + i + 1,
+          record: leftItem,
+        );
+
+        if (i < rightRecords.length) {
+          final _MilkReportRecord rightItem = rightRecords[i];
+          _writeDataRow(
+            sheet: sheet,
+            row: dataRow,
+            startCol: 6,
+            serialNo: pageStart + recordsPerTable + i + 1,
+            record: rightItem,
+          );
+        } else {
+          _writeEmptyDataRow(sheet: sheet, row: dataRow, startCol: 6);
+        }
+
+        sheet.setRowHeightInPixels(dataRow, 23);
+        currentRow++;
+      }
+
+      // Add manual page break after every completed 70-record page if more remain
+      if (pageIdx < pageCount - 1) {
+        pageBreakAfterRows.add(currentRow - 1);
+      }
     }
-    range.cellStyle.hAlign = HAlignType.center;
-    range.cellStyle.vAlign = VAlignType.center;
-    _setCellBorders(range, borderColor: '#395335');
+
+    // -------------------------------------------------------------------------
+    // 3. MORNING & EVENING TOTALS AT THE BOTTOM OF THE REPORT
+    // -------------------------------------------------------------------------
+    double totalMorning = 0.0;
+    double totalEvening = 0.0;
+    for (final rec in records) {
+      totalMorning += rec.morning;
+      totalEvening += rec.evening;
+    }
+    totalMorning = _roundMilk(totalMorning);
+    totalEvening = _roundMilk(totalEvening);
+
+    // Subtle 1-row spacing before Totals row (matching reference layout)
+    sheet.setRowHeightInPixels(currentRow, 12);
+    currentRow++;
+
+    final int totalRow = currentRow;
+    final Range rTotalLabel = sheet.getRangeByIndex(totalRow, 6);
+    rTotalLabel.setText('Total');
+    _applyTotalCellStyle(rTotalLabel);
+
+    final Range rTotalTagBlank = sheet.getRangeByIndex(totalRow, 7);
+    rTotalTagBlank.setText('');
+    _applyTotalCellStyle(rTotalTagBlank);
+
+    final Range rTotalMorning = sheet.getRangeByIndex(totalRow, 8);
+    rTotalMorning.setNumber(totalMorning);
+    _applyTotalCellStyle(rTotalMorning);
+
+    final Range rTotalEvening = sheet.getRangeByIndex(totalRow, 9);
+    rTotalEvening.setNumber(totalEvening);
+    _applyTotalCellStyle(rTotalEvening);
+
+    sheet.setRowHeightInPixels(totalRow, 26);
+
+    // -------------------------------------------------------------------------
+    // 4. A4 PORTRAIT PRINT CONFIGURATION
+    // -------------------------------------------------------------------------
+    _configurePageSetup(sheet);
+
+    final List<int> rawBytes = workbook.saveAsStream();
+    workbook.dispose();
+
+    return _applyOoxmlPrintSettings(
+      rawBytes,
+      pageBreakAfterRows: pageBreakAfterRows,
+    );
   }
 
-  static void _applySubHeaderStyle(Range range, {bool isHighlight = false}) {
-    range.cellStyle.bold = true;
-    range.cellStyle.fontSize = 9;
-    range.cellStyle.fontColor = '#FFFFFF';
-    range.cellStyle.backColor = isHighlight ? '#2D562A' : '#314C2D';
-    range.cellStyle.hAlign = HAlignType.center;
-    range.cellStyle.vAlign = VAlignType.center;
-    _setCellBorders(range, borderColor: '#486944');
-  }
-
-  static void _applyDataCellStyle(
-    Range range, {
-    required String bgColor,
-    String textColor = '#1F2937',
-    required HAlignType hAlign,
-    bool isBold = false,
+  /// Prepares immutable, filtered, and descending-sorted milk report records
+  /// without modifying the original [rows].
+  static List<_MilkReportRecord> _prepareReportRecords({
+    required List<MilkMatrixRow> rows,
+    required List<String> dates,
+    String shiftFilter = 'all',
+    String searchQuery = '',
   }) {
-    range.cellStyle.fontSize = 9;
-    range.cellStyle.bold = isBold;
-    range.cellStyle.backColor = bgColor;
-    range.cellStyle.fontColor = textColor;
-    range.cellStyle.hAlign = hAlign;
-    range.cellStyle.vAlign = VAlignType.center;
-    _setCellBorders(range, borderColor: '#D7DFD6');
+    final String normalizedShift = shiftFilter.trim().toLowerCase();
+    final String trimmedSearch = searchQuery.trim();
+    final List<String> uniqueDates = dates.toSet().toList();
+
+    final List<_MilkReportRecord> computed = <_MilkReportRecord>[];
+
+    for (final row in rows) {
+      if (trimmedSearch.isNotEmpty && !row.matchesSearch(trimmedSearch)) {
+        continue;
+      }
+
+      double rawMorning = 0.0;
+      double rawEvening = 0.0;
+
+      if (uniqueDates.isNotEmpty) {
+        for (final d in uniqueDates) {
+          final entry = row.getEntryForDate(d);
+          rawMorning += entry.morning;
+          rawEvening += entry.evening;
+        }
+      } else if (row.entries.isNotEmpty) {
+        for (final entry in row.entries.values) {
+          rawMorning += entry.morning;
+          rawEvening += entry.evening;
+        }
+      }
+
+      double morning = rawMorning;
+      double evening = rawEvening;
+
+      if (normalizedShift == 'morning') {
+        evening = 0.0;
+      } else if (normalizedShift == 'evening') {
+        morning = 0.0;
+      }
+
+      morning = _roundMilk(morning);
+      evening = _roundMilk(evening);
+      final double total = _roundMilk(morning + evening);
+
+      final String tag = row.tagId.trim().isNotEmpty
+          ? row.tagId.trim()
+          : (row.cattleId.trim().isNotEmpty ? row.cattleId.trim() : '-');
+
+      computed.add(
+        _MilkReportRecord(
+          tagNumber: tag,
+          cattleId: row.cattleId.trim(),
+          morning: morning,
+          evening: evening,
+          total: total,
+        ),
+      );
+    }
+
+    computed.sort((a, b) {
+      final int totalCmp = b.total.compareTo(a.total);
+      if (totalCmp != 0) return totalCmp;
+
+      final int morningCmp = b.morning.compareTo(a.morning);
+      if (morningCmp != 0) return morningCmp;
+
+      final int tagCmp = naturalCompare(a.tagNumber, b.tagNumber);
+      if (tagCmp != 0) return tagCmp;
+
+      return naturalCompare(a.cattleId, b.cattleId);
+    });
+
+    return computed;
   }
 
-  static void _setCellBorders(Range range, {String borderColor = '#CCCCCC'}) {
+  // ---------------------------------------------------------------------------
+  // SHEET LAYOUT & CELL WRITERS
+  // ---------------------------------------------------------------------------
+
+  static void _configureColumnWidths(Worksheet sheet) {
+    // Left Table (Cols 1..4)
+    sheet.setColumnWidthInPixels(1, 62); // Sr No
+    sheet.setColumnWidthInPixels(2, 82); // Tag Number
+    sheet.setColumnWidthInPixels(3, 100); // Morning
+    sheet.setColumnWidthInPixels(4, 100); // Evening
+
+    // Spacer Column (Col 5)
+    sheet.setColumnWidthInPixels(5, 28);
+
+    // Right Table (Cols 6..9)
+    sheet.setColumnWidthInPixels(6, 62); // Sr No
+    sheet.setColumnWidthInPixels(7, 82); // Tag Number
+    sheet.setColumnWidthInPixels(8, 100); // Morning
+    sheet.setColumnWidthInPixels(9, 100); // Evening
+  }
+
+  static void _writeTableHeader({
+    required Worksheet sheet,
+    required int row,
+    required int startCol,
+    required String morningHeader,
+    required String eveningHeader,
+  }) {
+    final Range rSr = sheet.getRangeByIndex(row, startCol);
+    rSr.setText('Sr No');
+    _applyHeaderStyle(rSr);
+
+    final Range rTag = sheet.getRangeByIndex(row, startCol + 1);
+    rTag.setText('Tag\nNumber');
+    _applyHeaderStyle(rTag);
+
+    final Range rMorning = sheet.getRangeByIndex(row, startCol + 2);
+    rMorning.setText(morningHeader);
+    _applyHeaderStyle(rMorning);
+
+    final Range rEvening = sheet.getRangeByIndex(row, startCol + 3);
+    rEvening.setText(eveningHeader);
+    _applyHeaderStyle(rEvening);
+  }
+
+  static void _writeDataRow({
+    required Worksheet sheet,
+    required int row,
+    required int startCol,
+    required int serialNo,
+    required _MilkReportRecord record,
+  }) {
+    final Range rSr = sheet.getRangeByIndex(row, startCol);
+    rSr.setNumber(serialNo.toDouble());
+    _applyDataCellStyle(rSr);
+
+    final Range rTag = sheet.getRangeByIndex(row, startCol + 1);
+    rTag.setText(record.tagNumber);
+    _applyDataCellStyle(rTag);
+
+    final Range rMorning = sheet.getRangeByIndex(row, startCol + 2);
+    rMorning.setNumber(record.morning);
+    _applyDataCellStyle(rMorning);
+
+    final Range rEvening = sheet.getRangeByIndex(row, startCol + 3);
+    rEvening.setNumber(record.evening);
+    _applyDataCellStyle(rEvening);
+  }
+
+  static void _writeEmptyDataRow({
+    required Worksheet sheet,
+    required int row,
+    required int startCol,
+  }) {
+    for (int offset = 0; offset < 4; offset++) {
+      final Range cell = sheet.getRangeByIndex(row, startCol + offset);
+      cell.setText('');
+      _applyDataCellStyle(cell);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // CELL STYLING HELPERS
+  // ---------------------------------------------------------------------------
+
+  static void _applyTitleStyle(Range range) {
+    range.cellStyle.bold = true;
+    range.cellStyle.fontSize = 14;
+    range.cellStyle.fontColor = _textColor;
+    range.cellStyle.backColor = _titleFillColor;
+    range.cellStyle.hAlign = HAlignType.center;
+    range.cellStyle.vAlign = VAlignType.center;
+    _setCellBorders(range);
+  }
+
+  static void _applyHeaderStyle(Range range) {
+    range.cellStyle.bold = true;
+    range.cellStyle.fontSize = 11;
+    range.cellStyle.fontColor = _textColor;
+    range.cellStyle.backColor = _headerFillColor;
+    range.cellStyle.hAlign = HAlignType.center;
+    range.cellStyle.vAlign = VAlignType.center;
+    range.cellStyle.wrapText = true;
+    _setCellBorders(range);
+  }
+
+  static void _applyDataCellStyle(Range range) {
+    range.cellStyle.bold = false;
+    range.cellStyle.fontSize = 11;
+    range.cellStyle.fontColor = _textColor;
+    range.cellStyle.backColor = _dataFillColor;
+    range.cellStyle.hAlign = HAlignType.center;
+    range.cellStyle.vAlign = VAlignType.center;
+    _setCellBorders(range);
+  }
+
+  static void _applyTotalCellStyle(Range range) {
+    range.cellStyle.bold = true;
+    range.cellStyle.fontSize = 11;
+    range.cellStyle.fontColor = _textColor;
+    range.cellStyle.backColor = _totalFillColor;
+    range.cellStyle.hAlign = HAlignType.center;
+    range.cellStyle.vAlign = VAlignType.center;
+    _setCellBorders(range);
+  }
+
+  static void _setCellBorders(Range range) {
     range.cellStyle.borders.all.lineStyle = LineStyle.thin;
-    range.cellStyle.borders.all.color = borderColor;
+    range.cellStyle.borders.all.color = _borderColor;
   }
 
-  static String _formatHeaderDate(String rawDate, {bool short = false}) {
+  // ---------------------------------------------------------------------------
+  // A4 PORTRAIT PRINT & OOXML SETTINGS
+  // ---------------------------------------------------------------------------
+
+  static void _configurePageSetup(Worksheet sheet) {
+    sheet.pageSetup.paperSize = ExcelPaperSize.paperA4;
+    sheet.pageSetup.orientation = ExcelPageOrientation.portrait;
+    sheet.pageSetup.isFitToPage = true;
+    sheet.pageSetup.fitToPagesWide = 1;
+    sheet.pageSetup.fitToPagesTall = 1;
+    sheet.pageSetup.isCenterHorizontally = true;
+    sheet.pageSetup.showGridlines = false;
+    sheet.pageSetup.leftMargin = 0.35;
+    sheet.pageSetup.rightMargin = 0.35;
+    sheet.pageSetup.topMargin = 0.35;
+    sheet.pageSetup.bottomMargin = 0.35;
+    sheet.pageSetup.headerMargin = 0.2;
+    sheet.pageSetup.footerMargin = 0.2;
+  }
+
+  /// Syncfusion omits `<pageSetup>` when A4 + Portrait + fitToWidth=1 match its
+  /// internal defaults, forces `fitToPagesTall=0` to `1`, and lacks a public
+  /// `rowBreaks` API. Post-processing `sheet1.xml` ensures Excel/LibreOffice
+  /// honor A4 Portrait, Fit-to-1-Page-Wide (auto-height), and explicit 70-row
+  /// page breaks.
+  static List<int> _applyOoxmlPrintSettings(
+    List<int> rawBytes, {
+    required List<int> pageBreakAfterRows,
+  }) {
+    final Archive decoded = ZipDecoder().decodeBytes(rawBytes);
+    final Archive updated = Archive();
+
+    for (final ArchiveFile file in decoded.files) {
+      if (file.name == 'xl/worksheets/sheet1.xml') {
+        String xml = utf8.decode(file.content as List<int>);
+
+        const String pageSetupTag =
+            '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>';
+        final RegExp existingPageSetup = RegExp(r'<pageSetup\b[^>]*/>');
+        if (existingPageSetup.hasMatch(xml)) {
+          xml = xml.replaceFirst(existingPageSetup, pageSetupTag);
+        } else {
+          xml = xml.replaceFirst(
+            '<headerFooter',
+            '$pageSetupTag<headerFooter',
+          );
+        }
+
+        if (pageBreakAfterRows.isNotEmpty) {
+          final StringBuffer breaksXml = StringBuffer()
+            ..write('<rowBreaks count="${pageBreakAfterRows.length}" ')
+            ..write('manualBreakCount="${pageBreakAfterRows.length}">');
+          for (final int rowIdx in pageBreakAfterRows) {
+            breaksXml.write('<brk id="$rowIdx" max="16383" man="1"/>');
+          }
+          breaksXml.write('</rowBreaks>');
+
+          final RegExp headerFooterRegex = RegExp(
+            r'<headerFooter\b[^>]*(?:/>|>.*?</headerFooter>)',
+            dotAll: true,
+          );
+          xml = xml.replaceFirstMapped(
+            headerFooterRegex,
+            (match) => '${match.group(0)}$breaksXml',
+          );
+        }
+
+        final List<int> encodedXml = utf8.encode(xml);
+        updated.addFile(ArchiveFile(file.name, encodedXml.length, encodedXml));
+      } else {
+        updated.addFile(file);
+      }
+    }
+
+    return ZipEncoder().encode(updated);
+  }
+
+  // ---------------------------------------------------------------------------
+  // FORMATTING HELPERS
+  // ---------------------------------------------------------------------------
+
+  static String _resolveReportTitle(String? gaushalaName) {
+    final String trimmed = gaushalaName?.trim() ?? '';
+    if (trimmed.isEmpty || trimmed == 'Select Gaushala') {
+      return 'Milk Production Report';
+    }
+    return trimmed;
+  }
+
+  static String _buildHeaderDateLabel({
+    required List<String> dates,
+    required String startDate,
+    required String endDate,
+  }) {
+    final String cleanStart = startDate.trim();
+    final String cleanEnd = endDate.trim();
+
+    if (cleanStart.isNotEmpty && cleanEnd.isNotEmpty) {
+      if (cleanStart == cleanEnd) {
+        return _formatShortDate(cleanStart);
+      }
+      return '${_formatShortDate(cleanStart)} to\n${_formatShortDate(cleanEnd)}';
+    }
+
+    if (dates.isNotEmpty) {
+      final List<String> sorted = List<String>.from(dates)..sort();
+      if (sorted.length == 1) {
+        return _formatShortDate(sorted.first);
+      }
+      return '${_formatShortDate(sorted.first)} to\n${_formatShortDate(sorted.last)}';
+    }
+
+    return '';
+  }
+
+  static String _formatShortDate(String rawDate) {
     try {
-      final parsed = DateTime.parse(rawDate.trim());
-      return DateFormat(short ? 'dd MMM' : 'dd MMM yyyy').format(parsed);
+      final DateTime parsed = DateTime.parse(rawDate.trim());
+      return DateFormat('dd-MM-yy').format(parsed);
     } catch (_) {
-      return rawDate;
+      return rawDate.trim();
     }
   }
+
+  static double _roundMilk(double value) {
+    return (value * 1000).roundToDouble() / 1000;
+  }
+}
+
+class _MilkReportRecord {
+  final String tagNumber;
+  final String cattleId;
+  final double morning;
+  final double evening;
+  final double total;
+
+  const _MilkReportRecord({
+    required this.tagNumber,
+    required this.cattleId,
+    required this.morning,
+    required this.evening,
+    required this.total,
+  });
 }

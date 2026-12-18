@@ -420,6 +420,20 @@ class WebSidebar extends StatelessWidget {
                             }
                           },
                         ),
+                        if (hasAccess(PermissionModules.cow, PermissionSubModules.cowList)) ...[
+                          const SizedBox(height: 3),
+                          _SidebarNavItem(
+                            icon: PhosphorIconsRegular.clipboardText,
+                            label: 'Pregnant & Type Report',
+                            isSelected: currentRoute == AppRoutes.cowPregnantReport,
+                            isCollapsed: collapsed,
+                            onTap: () {
+                              if (currentRoute != AppRoutes.cowPregnantReport) {
+                                Get.offNamed(AppRoutes.cowPregnantReport);
+                              }
+                            },
+                          ),
+                        ],
                       ],
                       if (isModVisible(PermissionModules.feedStock) &&
                           hasAccess(PermissionModules.feedStock, PermissionSubModules.stockTransaction)) ...[

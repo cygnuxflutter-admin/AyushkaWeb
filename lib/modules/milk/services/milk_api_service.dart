@@ -4,6 +4,7 @@ import 'package:get/get.dart' hide MultipartFile, FormData;
 import 'package:intl/intl.dart';
 import 'package:ayushka/app/data/models/cow_model.dart';
 import 'package:ayushka/app/data/models/notification_model.dart';
+import 'package:ayushka/app/data/models/shed_model.dart';
 import 'package:ayushka/app/data/models/worker_model.dart';
 import 'package:ayushka/app/data/services/api_service.dart';
 import '../models/fridge_stock_model.dart';
@@ -516,12 +517,18 @@ class MilkApiService extends GetxService {
   // 6. MILK PRODUCTION MATRIX (FILTERED SUMMARY)
   // ---------------------------------------------------------------------------
 
-  /// GET /api/v1/milk/matrix?startDate={YYYY-MM-DD}&endDate={YYYY-MM-DD}&gaushalaId={id}&includeAllCows=true
+  /// GET /api/v1/sheds?gaushalaId={id}
+  Future<List<ShedModel>> getSheds({String? gaushalaId}) async {
+    return _apiService.getSheds(gaushalaId: gaushalaId);
+  }
+
+  /// GET /api/v1/milk/matrix?startDate={YYYY-MM-DD}&endDate={YYYY-MM-DD}&gaushalaId={id}&includeAllCows=true&shedNumber={shedNumber}
   Future<MilkMatrixData> getMilkMatrix({
     required String startDate,
     required String endDate,
     String? gaushalaId,
     bool includeAllCows = true,
+    String? shedNumber,
   }) async {
     try {
       final Map<String, dynamic> query = {
@@ -532,6 +539,9 @@ class MilkApiService extends GetxService {
 
       if (gaushalaId != null && gaushalaId.trim().isNotEmpty) {
         query['gaushalaId'] = gaushalaId.trim();
+      }
+      if (shedNumber != null && shedNumber.trim().isNotEmpty) {
+        query['shedNumber'] = shedNumber.trim();
       }
 
       final response = await _apiService.get(
