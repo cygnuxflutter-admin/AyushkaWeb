@@ -47,74 +47,52 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
           // ROW 1: Interactive Date Range Button + Period Nudge + Quick Presets
           // -------------------------------------------------------------------
           Wrap(
-            spacing: 12,
-            runSpacing: 10,
+            spacing: 10,
+            runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
-            alignment: WrapAlignment.spaceBetween,
             children: [
-              // Main Interactive Date Range Trigger Pill & Nudge Arrows + Shed Filter
-              Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Previous Period Nudge
-                      IconButton(
-                        icon: const Icon(Icons.chevron_left_rounded, size: 20),
-                        tooltip: 'Previous Period',
-                        visualDensity: VisualDensity.compact,
-                        style: IconButton.styleFrom(
-                          backgroundColor: isDark ? AppColors.cardDark : AppColors.backgroundLight,
-                          side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        onPressed: controller.shiftPreviousPeriod,
-                      ),
-                      const SizedBox(width: 6),
-
-                      // Interactive Date Range Button
-                      _buildInteractiveDateRangeButton(context, isDark),
-
-                      const SizedBox(width: 6),
-
-                      // Next Period Nudge
-                      Obx(() {
-                        final canNext = controller.canShiftNext;
-                        return IconButton(
-                          icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                          tooltip: canNext ? 'Next Period' : 'Already at current period',
-                          visualDensity: VisualDensity.compact,
-                          style: IconButton.styleFrom(
-                            backgroundColor: isDark ? AppColors.cardDark : AppColors.backgroundLight,
-                            side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                          onPressed: canNext ? controller.shiftNextPeriod : null,
-                        );
-                      }),
-                    ],
+                  // Previous Period Nudge
+                  IconButton(
+                    icon: const Icon(Icons.chevron_left_rounded, size: 20),
+                    tooltip: 'Previous Period',
+                    visualDensity: VisualDensity.compact,
+                    style: IconButton.styleFrom(
+                      backgroundColor: isDark ? AppColors.cardDark : AppColors.backgroundLight,
+                      side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    onPressed: controller.shiftPreviousPeriod,
                   ),
-                  _buildShedFilterDropdown(isDark),
-                ],
-              ),
+                  const SizedBox(width: 6),
 
-              // Quick Preset Chips
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _buildPresetChip('today', 'Today', isDark),
-                  _buildPresetChip('yesterday', 'Yesterday', isDark),
-                  _buildPresetChip('7_days', '7 Days', isDark),
-                  _buildPresetChip('15_days', '15 Days', isDark),
-                  _buildPresetChip('30_days', '30 Days', isDark),
-                  _buildPresetChip('this_month', 'This Month', isDark),
-                  _buildCalendarTriggerChip(context, isDark),
+                  // Interactive Date Range Button
+                  _buildInteractiveDateRangeButton(context, isDark),
+
+                  const SizedBox(width: 6),
+
+                  // Next Period Nudge
+                  Obx(() {
+                    final canNext = controller.canShiftNext;
+                    return IconButton(
+                      icon: const Icon(Icons.chevron_right_rounded, size: 20),
+                      tooltip: canNext ? 'Next Period' : 'Already at current period',
+                      visualDensity: VisualDensity.compact,
+                      style: IconButton.styleFrom(
+                        backgroundColor: isDark ? AppColors.cardDark : AppColors.backgroundLight,
+                        side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: canNext ? controller.shiftNextPeriod : null,
+                    );
+                  }),
                 ],
               ),
+              _buildPresetChip('today', 'Today', isDark),
+              _buildPresetChip('yesterday', 'Yesterday', isDark),
+              _buildShedFilterDropdown(isDark),
             ],
           ),
 
@@ -486,56 +464,6 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                   ? Colors.white
                   : (isDark ? AppColors.textSecondaryDark : AppColors.textPrimaryLight),
             ),
-          ),
-        ),
-      );
-    });
-  }
-
-  Widget _buildCalendarTriggerChip(BuildContext context, bool isDark) {
-    return Obx(() {
-      final isSelected = controller.selectedPreset.value == 'custom';
-
-      return InkWell(
-        onTap: () => _openCustomCalendarDialog(context),
-        borderRadius: BorderRadius.circular(8),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? AppColors.primary
-                : (isDark ? AppColors.cardDark : AppColors.backgroundLight),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: isSelected
-                  ? AppColors.primary
-                  : (isDark ? AppColors.borderDark : AppColors.borderLight),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                PhosphorIconsRegular.calendarPlus,
-                size: 14,
-                color: isSelected
-                    ? Colors.white
-                    : (isDark ? AppColors.textSecondaryDark : AppColors.primary),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'Custom Calendar...',
-                style: TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                  color: isSelected
-                      ? Colors.white
-                      : (isDark ? AppColors.textSecondaryDark : AppColors.textPrimaryLight),
-                ),
-              ),
-            ],
           ),
         ),
       );

@@ -25,9 +25,10 @@ class MilkMatrixTableWidget extends StatefulWidget {
 
 class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
   // Dimensions
+  static const double colSrNoWidth = 54.0;
   static const double colCowWidth = 135.0;
   static const double colTagWidth = 85.0;
-  static const double frozenWidth = colCowWidth + colTagWidth; // 220.0
+  static const double frozenWidth = colSrNoWidth + colCowWidth + colTagWidth; // 274.0
   static const double shiftColWidth = 84.0;
   static const double dateGroupWidth = shiftColWidth * 3; // 252.0
   static const double dailyTotalColWidth = 95.0; // In Daily Totals mode: only 95px per day
@@ -568,6 +569,31 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
       ),
       child: Row(
         children: [
+          // SR NO Column Header
+          SizedBox(
+            width: colSrNoWidth,
+            height: totalHeaderHeight,
+            child: Center(
+              child: Text(
+                'SR NO',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? Colors.white70 : const Color(0xFF1D321B),
+                  letterSpacing: 0.4,
+                ),
+              ),
+            ),
+          ),
+
+          // Divider
+          Container(
+            width: 1,
+            height: totalHeaderHeight,
+            color: borderColor,
+          ),
+
           // COW Column Header (Spans both tiers)
           SizedBox(
             width: colCowWidth,
@@ -1020,6 +1046,31 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
         ),
         child: Row(
           children: [
+            // SR NO Cell
+            SizedBox(
+              width: colSrNoWidth,
+              child: Center(
+                child: Text(
+                  '${index + 1}',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: isDark
+                        ? AppColors.textSecondaryDark
+                        : AppColors.textSecondaryLight,
+                  ),
+                ),
+              ),
+            ),
+
+            // Divider
+            Container(
+              width: 1,
+              height: rowHeight,
+              color: isDark ? AppColors.borderDark : const Color(0xFFE4EDE1),
+            ),
+
             // COW Cell (Cattle ID & Calf Name)
             SizedBox(
               width: colCowWidth,
@@ -1418,7 +1469,7 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
       child: Row(
         children: [
           SizedBox(
-            width: colCowWidth,
+            width: colSrNoWidth + colCowWidth + 1,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(

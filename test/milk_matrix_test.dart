@@ -506,8 +506,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Check toolbar presence
+      // Check toolbar and SR NO column presence
       expect(find.text('Milk Ledger'), findsOneWidget);
+      expect(find.text('SR NO'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
       expect(find.text('Today ⏩'), findsOneWidget);
       expect(find.text('Scroll:'), findsOneWidget);
 
