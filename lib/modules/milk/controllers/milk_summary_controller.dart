@@ -41,10 +41,10 @@ class MilkSummaryController extends GetxController {
   // ---------------------------------------------------------------------------
   // DATE RANGE SELECTION & VALIDATION
   // ---------------------------------------------------------------------------
-  // Presets: '7_days', '15_days', '30_days', 'custom'
-  final RxString selectedPreset = '7_days'.obs;
+  // Presets: 'today', 'yesterday', '7_days', '15_days', '30_days', 'this_month', 'custom'
+  final RxString selectedPreset = 'today'.obs;
 
-  final Rx<DateTime> startDate = DateTime.now().subtract(const Duration(days: 6)).obs;
+  final Rx<DateTime> startDate = DateTime.now().obs;
   final Rx<DateTime> endDate = DateTime.now().obs;
 
   String get startDateFormatted => DateFormat('yyyy-MM-dd').format(startDate.value);
@@ -113,8 +113,8 @@ class MilkSummaryController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    // Default to last 7 days
-    applyPreset('7_days', fetchAfter: false);
+    // Default to Today
+    applyPreset('today', fetchAfter: false);
     fetchSheds();
     fetchMatrixData();
 

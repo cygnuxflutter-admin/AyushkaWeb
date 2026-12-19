@@ -272,6 +272,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Default preset is Today
+      expect(controller.selectedPreset.value, 'today');
       expect(find.text('Today'), findsOneWidget);
       expect(find.text('Yesterday'), findsOneWidget);
 
