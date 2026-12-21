@@ -11,6 +11,7 @@ import '../../core/widgets/global_gaushala_selector.dart';
 import '../../core/widgets/header_user_profile_badge.dart';
 import '../../data/models/cow_model.dart';
 import '../../routes/app_routes.dart';
+import '../cow_reproduction_report/widgets/reproduction_cow_detail_dialog.dart';
 import '../dashboard/widgets/mobile_drawer.dart';
 import '../dashboard/widgets/web_sidebar.dart';
 import '../notification/widgets/notification_bell_widget.dart';
@@ -178,6 +179,11 @@ class CowDetailsScreen extends GetView<CowDetailsController> {
               if (cow.remark?.isNotEmpty == true) ...[
                 const SizedBox(height: 14),
                 _buildRemarksCard(cow.remark!, isDark),
+              ],
+
+              if (cow.isFemale) ...[
+                const SizedBox(height: 14),
+                _buildReproductionReportSection(context, cow, isDark),
               ],
 
               const SizedBox(height: 14),
@@ -447,6 +453,84 @@ class CowDetailsScreen extends GetView<CowDetailsController> {
 
                         // Status
                         _buildStatusPill(cow, isDark),
+
+                        // Milking & Pregnancy Status (Female cows only)
+                        if (cow.isFemale) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: cow.isMilking
+                                  ? (isDark ? const Color(0xFF0F3E2E) : const Color(0xFFDCFCE7))
+                                  : (isDark ? AppColors.surfaceDark : const Color(0xFFF3F4F6)),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: cow.isMilking
+                                    ? (isDark ? const Color(0xFF4ADE80).withValues(alpha: 0.35) : const Color(0xFF15803D).withValues(alpha: 0.25))
+                                    : (isDark ? AppColors.borderDark : AppColors.borderLight),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  cow.isMilking ? PhosphorIconsRegular.drop : PhosphorIconsRegular.dropSlash,
+                                  size: 12,
+                                  color: cow.isMilking
+                                      ? (isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D))
+                                      : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  cow.isMilking ? 'Milking' : 'Non-Milking',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: cow.isMilking
+                                        ? (isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D))
+                                        : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: cow.isPregnant
+                                  ? (isDark ? const Color(0xFF381B2B) : const Color(0xFFFFE4E6))
+                                  : (isDark ? AppColors.surfaceDark : const Color(0xFFF3F4F6)),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: cow.isPregnant
+                                    ? (isDark ? const Color(0xFFFB7185).withValues(alpha: 0.35) : const Color(0xFFBE123C).withValues(alpha: 0.25))
+                                    : (isDark ? AppColors.borderDark : AppColors.borderLight),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  cow.isPregnant ? PhosphorIconsRegular.heart : PhosphorIconsRegular.minusCircle,
+                                  size: 12,
+                                  color: cow.isPregnant
+                                      ? (isDark ? const Color(0xFFFB7185) : const Color(0xFFBE123C))
+                                      : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  cow.isPregnant ? 'Pregnant' : 'Non-Pregnant',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: cow.isPregnant
+                                        ? (isDark ? const Color(0xFFFB7185) : const Color(0xFFBE123C))
+                                        : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ],
@@ -883,6 +967,123 @@ class CowDetailsScreen extends GetView<CowDetailsController> {
   // ===========================================================================
   // FIELD REMARKS CARD
   // ===========================================================================
+  Widget _buildReproductionReportSection(
+    BuildContext context,
+    CowModel cow,
+    bool isDark,
+  ) {
+    return _buildSectionCard(
+      isDark: isDark,
+      title: 'REPRODUCTION REPORT (PREGNANCY, DELIVERY & ABORTION)',
+      icon: PhosphorIconsRegular.heartbeat,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (controller.canAddMating && cow.isActive && !cow.isDead && !cow.isDeleted) ...[
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                CustomButton(
+                  text: 'Add Pregnancy (Direct)',
+                  icon: PhosphorIconsRegular.heartStraight,
+                  variant: ButtonVariant.outlined,
+                  height: 36,
+                  onPressed: () => controller.openDirectPregnancyDialog(context),
+                ),
+                CustomButton(
+                  text: 'Record Delivery (Direct)',
+                  icon: PhosphorIconsRegular.sparkle,
+                  variant: ButtonVariant.outlined,
+                  height: 36,
+                  onPressed: () => controller.openDirectCalvingDialog(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          Obx(() {
+            if (controller.isLoadingReproductionReport.value) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 28),
+                child: Center(child: CustomInlineLoader()),
+              );
+            }
+
+            if (controller.reproductionReportError.value.isNotEmpty) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Row(
+                  children: [
+                    const Icon(
+                      PhosphorIconsRegular.warningCircle,
+                      color: AppColors.error,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        controller.reproductionReportError.value,
+                        style: const TextStyle(fontSize: 13, color: AppColors.error),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: controller.fetchReproductionReport,
+                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            final row = controller.reproductionRow.value;
+            if (row == null) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'No reproduction report records found for this cow.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: isDark
+                              ? AppColors.textSecondaryDark
+                              : AppColors.textSecondaryLight,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: controller.fetchReproductionReport,
+                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      label: const Text('Refresh'),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: controller.fetchReproductionReport,
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: const Text('Refresh Report'),
+              ),
+            ),
+            ReproductionHistorySections(row: row),
+          ],
+        );
+      }),
+        ],
+      ),
+    );
+  }
+
   Widget _buildRemarksCard(String remarks, bool isDark) {
     return Container(
       width: double.infinity,
@@ -1169,6 +1370,14 @@ class CowDetailsScreen extends GetView<CowDetailsController> {
                         ),
                       ),
                       const SizedBox(height: 20),
+                      if (cow.isFemale) ...[
+                        _buildReproductionReportSection(
+                          context,
+                          cow,
+                          Theme.of(context).brightness == Brightness.dark,
+                        ),
+                        const SizedBox(height: 20),
+                      ],
                       _buildMobileBottomBar(context, cow, Theme.of(context).brightness == Brightness.dark),
                     ],
                   ),
@@ -1265,6 +1474,10 @@ class CowDetailsScreen extends GetView<CowDetailsController> {
                                 ],
                               ),
                               const SizedBox(height: 24),
+                              if (cow.isFemale) ...[
+                                _buildReproductionReportSection(context, cow, isDark),
+                                const SizedBox(height: 24),
+                              ],
                               _buildMobileBottomBar(context, cow, isDark),
                             ],
                           ),

@@ -64,24 +64,34 @@ class CowPregnantReportModel {
 }
 
 class CowPregnantReportFilters {
-  final CowReportTypeInfo? type;
+  final String isMilking;
+  final String isPregnant;
   final CowReportShedInfo? shed;
 
-  const CowPregnantReportFilters({this.type, this.shed});
+  const CowPregnantReportFilters({
+    this.isMilking = 'all',
+    this.isPregnant = 'all',
+    this.shed,
+  });
 
   factory CowPregnantReportFilters.fromJson(Map<String, dynamic> json) {
     return CowPregnantReportFilters(
-      type: json['type'] is Map
-          ? CowReportTypeInfo.fromJson(
-              Map<String, dynamic>.from(json['type'] as Map),
-            )
-          : null,
+      isMilking: _normalizeFilterValue(json['isMilking']),
+      isPregnant: _normalizeFilterValue(json['isPregnant']),
       shed: json['shed'] is Map
           ? CowReportShedInfo.fromJson(
               Map<String, dynamic>.from(json['shed'] as Map),
             )
           : null,
     );
+  }
+
+  static String _normalizeFilterValue(dynamic value) {
+    final v = value?.toString().trim().toLowerCase();
+    if (v == 'true' || v == 'false' || v == 'all') {
+      return v!;
+    }
+    return 'all';
   }
 }
 

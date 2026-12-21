@@ -137,6 +137,15 @@ class ParsedMilkAlert {
     }
     return dropPercent ?? '-';
   }
+
+  bool get isIncrease {
+    final cur = currentYieldNum;
+    final prior = priorYieldNum;
+    if (cur != null && prior != null) {
+      return cur > prior;
+    }
+    return dropPercent?.toUpperCase().contains('INCREASE') ?? false;
+  }
 }
 
 /// High-priority Milk Production Alert Details Modal Dialog
@@ -368,17 +377,21 @@ class MilkAlertDetailDialog extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: const Color(0xFFD32F2F),
+              color: parsed.isIncrease ? AppColors.primary : const Color(0xFFD32F2F),
               borderRadius: BorderRadius.circular(6),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.crisis_alert_rounded, color: Colors.white, size: 14),
-                SizedBox(width: 4),
+                Icon(
+                  parsed.isIncrease ? Icons.trending_up_rounded : Icons.crisis_alert_rounded,
+                  color: Colors.white,
+                  size: 14,
+                ),
+                const SizedBox(width: 4),
                 Text(
-                  'CRITICAL YIELD DROP',
-                  style: TextStyle(
+                  parsed.isIncrease ? 'YIELD INCREASE' : 'CRITICAL YIELD DROP',
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 10.5,
                     fontWeight: FontWeight.bold,
@@ -459,10 +472,10 @@ class MilkAlertDetailDialog extends StatelessWidget {
             label: 'Net Variance',
             value: parsed.dropPercent ?? parsed.netVarianceText,
             sub: parsed.netVarianceText,
-            icon: Icons.trending_down_rounded,
-            accentColor: const Color(0xFFD32F2F),
+            icon: parsed.isIncrease ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+            accentColor: parsed.isIncrease ? AppColors.primary : const Color(0xFFD32F2F),
             isDark: isDark,
-            isWarning: true,
+            isWarning: !parsed.isIncrease,
           ),
         ),
       ],

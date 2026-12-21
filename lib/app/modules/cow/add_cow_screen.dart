@@ -505,6 +505,41 @@ class AddCowScreen extends GetView<AddCowController> {
                       _buildShedDropdown(context),
                     ],
                   ),
+                  Obx(() {
+                    if (!controller.isFemale.value) {
+                      return const SizedBox.shrink();
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: _buildFieldGrid(
+                        isSingleColumn: isSingleColumn,
+                        children: [
+                          _buildBinaryToggleSelector(
+                            context: context,
+                            label: 'Milking Status',
+                            isFirstSelected: controller.isMilking.value,
+                            firstLabel: 'Milking',
+                            firstIcon: PhosphorIconsRegular.drop,
+                            secondLabel: 'Non-Milking',
+                            secondIcon: PhosphorIconsRegular.dropSlash,
+                            onSelectFirst: () => controller.setMilking(true),
+                            onSelectSecond: () => controller.setMilking(false),
+                          ),
+                          _buildBinaryToggleSelector(
+                            context: context,
+                            label: 'Pregnancy Status',
+                            isFirstSelected: controller.isPregnant.value,
+                            firstLabel: 'Pregnant',
+                            firstIcon: PhosphorIconsRegular.heart,
+                            secondLabel: 'Non-Pregnant',
+                            secondIcon: PhosphorIconsRegular.minusCircle,
+                            onSelectFirst: () => controller.setPregnant(true),
+                            onSelectSecond: () => controller.setPregnant(false),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
 
                   const SizedBox(height: 28),
 
@@ -683,16 +718,93 @@ class AddCowScreen extends GetView<AddCowController> {
   }
 
   // -------------------------------------------------------------------
-  // GENDER SELECTOR
+  // GENDER & STATUS SELECTORS
   // -------------------------------------------------------------------
   Widget _buildGenderSelector(BuildContext context) {
+    return Obx(
+      () => _buildBinaryToggleSelector(
+        context: context,
+        label: 'Gender *',
+        isFirstSelected: controller.isFemale.value,
+        firstLabel: 'Female',
+        firstIcon: PhosphorIconsRegular.genderFemale,
+        secondLabel: 'Male',
+        secondIcon: PhosphorIconsRegular.genderMale,
+        onSelectFirst: () => controller.setGender(true),
+        onSelectSecond: () => controller.setGender(false),
+      ),
+    );
+  }
+
+  Widget _buildBinaryToggleSelector({
+    required BuildContext context,
+    required String label,
+    required bool isFirstSelected,
+    required String firstLabel,
+    required IconData firstIcon,
+    required String secondLabel,
+    required IconData secondIcon,
+    required VoidCallback onSelectFirst,
+    required VoidCallback onSelectSecond,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    Widget buildOption({
+      required bool selected,
+      required String optionLabel,
+      required IconData icon,
+      required VoidCallback onTap,
+      required BorderRadius borderRadius,
+    }) {
+      return Expanded(
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: onTap,
+            child: AnimatedContainer(
+              duration: AppConstants.animationFast,
+              decoration: BoxDecoration(
+                color: selected
+                    ? AppColors.primary.withValues(alpha: 0.15)
+                    : Colors.transparent,
+                borderRadius: borderRadius,
+              ),
+              child: Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 16,
+                      color: selected
+                          ? AppColors.primary
+                          : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      optionLabel,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected
+                            ? AppColors.primary
+                            : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Gender *',
+          label,
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
@@ -700,116 +812,40 @@ class AddCowScreen extends GetView<AddCowController> {
           ),
         ),
         const SizedBox(height: 6),
-        Obx(
-          () => Container(
-            height: 48,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppConstants.defaultBorderRadius),
-              border: Border.all(
+        Container(
+          height: 48,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppConstants.defaultBorderRadius),
+            border: Border.all(
+              color: isDark ? AppColors.borderDark : AppColors.borderLight,
+            ),
+          ),
+          child: Row(
+            children: [
+              buildOption(
+                selected: isFirstSelected,
+                optionLabel: firstLabel,
+                icon: firstIcon,
+                onTap: onSelectFirst,
+                borderRadius: BorderRadius.horizontal(
+                  left: Radius.circular(AppConstants.defaultBorderRadius - 1),
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 48,
                 color: isDark ? AppColors.borderDark : AppColors.borderLight,
               ),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: () => controller.setGender(true),
-                      child: AnimatedContainer(
-                        duration: AppConstants.animationFast,
-                        decoration: BoxDecoration(
-                          color: controller.isFemale.value
-                              ? AppColors.primary.withValues(alpha: 0.15)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.horizontal(
-                            left: Radius.circular(AppConstants.defaultBorderRadius - 1),
-                          ),
-                        ),
-                        child: Center(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                PhosphorIconsRegular.genderFemale,
-                                size: 16,
-                                color: controller.isFemale.value
-                                    ? AppColors.primary
-                                    : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Female',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: controller.isFemale.value
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: controller.isFemale.value
-                                      ? AppColors.primary
-                                      : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+              buildOption(
+                selected: !isFirstSelected,
+                optionLabel: secondLabel,
+                icon: secondIcon,
+                onTap: onSelectSecond,
+                borderRadius: BorderRadius.horizontal(
+                  right: Radius.circular(AppConstants.defaultBorderRadius - 1),
                 ),
-                Container(
-                  width: 1,
-                  height: 48,
-                  color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                ),
-                Expanded(
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: () => controller.setGender(false),
-                      child: AnimatedContainer(
-                        duration: AppConstants.animationFast,
-                        decoration: BoxDecoration(
-                          color: !controller.isFemale.value
-                              ? AppColors.primary.withValues(alpha: 0.15)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.horizontal(
-                            right: Radius.circular(AppConstants.defaultBorderRadius - 1),
-                          ),
-                        ),
-                        child: Center(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                PhosphorIconsRegular.genderMale,
-                                size: 16,
-                                color: !controller.isFemale.value
-                                    ? AppColors.primary
-                                    : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Male',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: !controller.isFemale.value
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: !controller.isFemale.value
-                                      ? AppColors.primary
-                                      : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ],

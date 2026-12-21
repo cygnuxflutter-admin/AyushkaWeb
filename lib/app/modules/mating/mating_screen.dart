@@ -21,8 +21,11 @@ import '../dashboard/widgets/mobile_drawer.dart';
 import '../dashboard/widgets/web_sidebar.dart';
 import '../treatment/dialogs/add_treatment_dialog.dart';
 import 'dialogs/add_mating_dialog.dart';
+import 'dialogs/direct_calving_dialog.dart';
+import 'dialogs/direct_pregnancy_dialog.dart';
 import 'dialogs/edit_mating_dialog.dart';
 import 'dialogs/mating_details_dialog.dart';
+import 'dialogs/record_abortion_dialog.dart';
 import 'dialogs/record_calving_dialog.dart';
 import 'dialogs/record_pd_dialog.dart';
 import 'mating_controller.dart';
@@ -276,10 +279,12 @@ class MatingScreen extends GetView<MatingController> {
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             Row(
               children: [
                 InkWell(
@@ -319,14 +324,35 @@ class MatingScreen extends GetView<MatingController> {
               'Cow Mating Records & Pregnancy Diagnosis (PD)',
               style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
-          ],
+            ],
+          ),
         ),
+        const SizedBox(width: 16),
         Obx(
           () => controller.canAddMating
-              ? CustomButton(
-                  text: 'Record Mating',
-                  icon: PhosphorIconsRegular.plus,
-                  onPressed: () => AddMatingDialog.show(context),
+              ? Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    CustomButton(
+                      text: 'Add Pregnancy (Direct)',
+                      icon: PhosphorIconsRegular.heartStraight,
+                      variant: ButtonVariant.outlined,
+                      onPressed: () => DirectPregnancyDialog.show(context),
+                    ),
+                    CustomButton(
+                      text: 'Record Delivery (Direct)',
+                      icon: PhosphorIconsRegular.sparkle,
+                      variant: ButtonVariant.outlined,
+                      onPressed: () => DirectCalvingDialog.show(context),
+                    ),
+                    CustomButton(
+                      text: 'Record Mating',
+                      icon: PhosphorIconsRegular.plus,
+                      onPressed: () => AddMatingDialog.show(context),
+                    ),
+                  ],
                 )
               : const SizedBox.shrink(),
         ),
@@ -663,7 +689,7 @@ class MatingScreen extends GetView<MatingController> {
                                   Expanded(flex: 4, child: _buildTableHeaderCell('STATUS')),
                                   Expanded(flex: 3, child: _buildTableHeaderCell('EXP. PD DATE')),
                                   Expanded(flex: 3, child: _buildTableHeaderCell('EXP. CALVING')),
-                                  SizedBox(width: 140, child: _buildTableHeaderCell('ACTIONS', alignRight: true)),
+                                  SizedBox(width: 185, child: _buildTableHeaderCell('ACTIONS', alignRight: true)),
                                 ],
                               ),
                             ),
@@ -683,6 +709,7 @@ class MatingScreen extends GetView<MatingController> {
                                 onView: () => MatingDetailsDialog.show(context, mating),
                                 onRecordPd: () => RecordPDDialog.show(context, mating),
                                 onRecordCalving: () => RecordCalvingDialog.show(context, mating),
+                                onRecordAbortion: () => RecordAbortionDialog.show(context, mating),
                                 onEdit: () => EditMatingDialog.show(context, mating),
                                 onDelete: () => _confirmDeleteMating(context, mating),
                               );
@@ -728,6 +755,8 @@ class MatingScreen extends GetView<MatingController> {
       'ALL': 'All Types',
       'ARTIFICIAL': 'Artificial Insemination (AI)',
       'NATURAL': 'Natural Service',
+      'DIRECT': 'Direct Entry',
+      'UNKNOWN': 'Unknown / Imported',
     };
     final typeItems = typeMap.values.toList();
 
@@ -1098,6 +1127,36 @@ class MatingScreen extends GetView<MatingController> {
 
     return Column(
       children: [
+        Obx(
+          () => controller.canAddMating
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: CustomButton(
+                          text: 'Add Pregnancy',
+                          icon: PhosphorIconsRegular.heartStraight,
+                          variant: ButtonVariant.outlined,
+                          height: 38,
+                          onPressed: () => DirectPregnancyDialog.show(context),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: CustomButton(
+                          text: 'Record Delivery',
+                          icon: PhosphorIconsRegular.sparkle,
+                          variant: ButtonVariant.outlined,
+                          height: 38,
+                          onPressed: () => DirectCalvingDialog.show(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
         TextField(
           controller: controller.searchController,
           onChanged: controller.onSearchChanged,
@@ -1217,9 +1276,11 @@ class MatingScreen extends GetView<MatingController> {
               key: ValueKey(mating.id),
               mating: mating,
               isDark: Theme.of(context).brightness == Brightness.dark,
+              canEdit: controller.canEditMating,
               onView: () => MatingDetailsDialog.show(context, mating),
               onRecordPd: () => RecordPDDialog.show(context, mating),
               onRecordCalving: () => RecordCalvingDialog.show(context, mating),
+              onRecordAbortion: () => RecordAbortionDialog.show(context, mating),
             );
           },
           childCount: items.length + (controller.hasMoreMobileItems ? 1 : 0),
@@ -1241,6 +1302,7 @@ class _HoverableMatingTableRow extends StatefulWidget {
   final VoidCallback onView;
   final VoidCallback onRecordPd;
   final VoidCallback onRecordCalving;
+  final VoidCallback onRecordAbortion;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -1254,6 +1316,7 @@ class _HoverableMatingTableRow extends StatefulWidget {
     required this.onView,
     required this.onRecordPd,
     required this.onRecordCalving,
+    required this.onRecordAbortion,
     required this.onEdit,
     required this.onDelete,
   });
@@ -1376,7 +1439,7 @@ class _HoverableMatingTableRowState extends State<_HoverableMatingTableRow> {
                   ),
                 ),
 
-                // 2. MATING DATE
+                // 2. DATE (Mating / Pregnancy / Delivery fallback)
                 Expanded(
                   flex: 3,
                   child: Padding(
@@ -1386,7 +1449,11 @@ class _HoverableMatingTableRowState extends State<_HoverableMatingTableRow> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          mating.formattedMatingDate,
+                          mating.isCalved &&
+                                  mating.actualCalvingDate != null &&
+                                  mating.effectivePregnancyDate == null
+                              ? mating.formattedActualCalvingDate
+                              : mating.formattedEffectivePregnancyDate,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -1395,7 +1462,13 @@ class _HoverableMatingTableRowState extends State<_HoverableMatingTableRow> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          (mating.matingTime ?? 'Morning').capitalizeFirst ?? '',
+                          mating.matingDate != null
+                              ? ((mating.matingTime ?? 'Morning').capitalizeFirst ?? '')
+                              : (mating.entrySource == 'DIRECT_DELIVERY'
+                                  ? 'Delivery Date'
+                                  : (mating.pregnancyDate != null || mating.pdDate != null
+                                      ? 'Pregnancy Date'
+                                      : '-')),
                           style: TextStyle(
                             fontSize: 11,
                             color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
@@ -1406,63 +1479,135 @@ class _HoverableMatingTableRowState extends State<_HoverableMatingTableRow> {
                   ),
                 ),
 
-                // 3. TYPE
+                // 3. TYPE / ENTRY SOURCE
                 Expanded(
                   flex: 2,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(mating.matingType.icon, size: 14, color: AppColors.primary),
-                        const SizedBox(width: 6),
-                        Text(
-                          mating.matingType == MatingType.artificial ? 'AI' : 'Natural',
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
-                        ),
-                      ],
-                    ),
+                    child: mating.isDirectOrImported
+                        ? Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: (mating.isImported
+                                        ? Colors.indigo
+                                        : const Color(0xFF0D9488))
+                                    .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: (mating.isImported
+                                          ? Colors.indigo
+                                          : const Color(0xFF0D9488))
+                                      .withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Text(
+                                mating.sourceBadgeLabel.isNotEmpty
+                                    ? mating.sourceBadgeLabel
+                                    : 'Direct Entry',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: mating.isImported
+                                      ? Colors.indigo
+                                      : const Color(0xFF0D9488),
+                                ),
+                              ),
+                            ),
+                          )
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(mating.matingType.icon, size: 14, color: AppColors.primary),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  mating.matingType == MatingType.artificial
+                                      ? 'AI'
+                                      : (mating.matingType == MatingType.natural
+                                          ? 'Natural'
+                                          : mating.matingType.label),
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
                   ),
                 ),
 
-                // 4. SIRE / STRAW CODE
+                // 4. SIRE / STRAW CODE (or Direct/Import Info)
                 Expanded(
                   flex: 3,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          mating.matingType == MatingType.artificial
-                              ? (mating.semenStrawCode ?? 'Straw Code N/A')
-                              : (mating.bullNameOrTag ?? 'Bull Sire'),
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                        ),
-                        if (mating.matingType == MatingType.artificial && mating.semenBreedName != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              '${mating.semenBreedName!} (${mating.semenSource ?? 'Source'})',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                    child: mating.isDirectOrImported
+                        ? Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                mating.sourceBadgeLabel.isNotEmpty
+                                    ? mating.sourceBadgeLabel
+                                    : 'Direct Entry',
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
                               ),
-                            ),
+                              if (mating.remarks != null && mating.remarks!.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    mating.remarks!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: isDark
+                                          ? AppColors.textSecondaryDark
+                                          : AppColors.textSecondaryLight,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          )
+                        : Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                mating.matingType == MatingType.artificial
+                                    ? (mating.semenStrawCode ?? 'Straw Code N/A')
+                                    : (mating.bullNameOrTag ?? 'Bull Sire'),
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                              ),
+                              if (mating.matingType == MatingType.artificial &&
+                                  mating.semenBreedName != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    '${mating.semenBreedName!} (${mating.semenSource ?? 'Source'})',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: isDark
+                                          ? AppColors.textSecondaryDark
+                                          : AppColors.textSecondaryLight,
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
-                      ],
-                    ),
                   ),
                 ),
 
-                // 5. INSEMINATOR
+                // 5. INSEMINATOR / EXAMINED BY
                 Expanded(
                   flex: 3,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Text(
-                      mating.inseminatorName ?? 'Technician',
+                      mating.isDirectOrImported
+                          ? (mating.pdPerformedBy?.isNotEmpty == true ? mating.pdPerformedBy! : '-')
+                          : (mating.inseminatorName ?? 'Technician'),
                       style: const TextStyle(fontSize: 12),
                     ),
                   ),
@@ -1564,12 +1709,18 @@ class _HoverableMatingTableRowState extends State<_HoverableMatingTableRow> {
 
                 // 9. ACTIONS
                 SizedBox(
-                  width: 140,
+                  width: 185,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
                         MatingScreen._buildRowActionIcon(
                           tooltip: 'View Details',
                           icon: PhosphorIconsRegular.eye,
@@ -1597,6 +1748,16 @@ class _HoverableMatingTableRowState extends State<_HoverableMatingTableRow> {
                             color: const Color(0xFF0D9488),
                             hoverColor: const Color(0xFF0D9488),
                             onTap: widget.onRecordCalving,
+                          ),
+                        ],
+                        if (widget.canEdit && (mating.isPregnant || mating.isPendingPD)) ...[
+                          const SizedBox(width: 4),
+                          MatingScreen._buildRowActionIcon(
+                            tooltip: 'Record Abortion',
+                            icon: PhosphorIconsRegular.prohibit,
+                            color: const Color(0xFFEA580C),
+                            hoverColor: const Color(0xFFEA580C),
+                            onTap: widget.onRecordAbortion,
                           ),
                         ],
                         if (mating.isHighAlert || mating.attemptCount >= 3) ...[
@@ -1653,7 +1814,9 @@ class _HoverableMatingTableRowState extends State<_HoverableMatingTableRow> {
                     ),
                   ),
                 ),
-              ],
+              ),
+            ),
+          ],
             ),
           ),
         ),
@@ -1668,17 +1831,21 @@ class _HoverableMatingTableRowState extends State<_HoverableMatingTableRow> {
 class _HoverableMatingMobileCard extends StatefulWidget {
   final CowMatingModel mating;
   final bool isDark;
+  final bool canEdit;
   final VoidCallback onView;
   final VoidCallback onRecordPd;
   final VoidCallback onRecordCalving;
+  final VoidCallback onRecordAbortion;
 
   const _HoverableMatingMobileCard({
     super.key,
     required this.mating,
     required this.isDark,
+    required this.canEdit,
     required this.onView,
     required this.onRecordPd,
     required this.onRecordCalving,
+    required this.onRecordAbortion,
   });
 
   @override
@@ -1765,13 +1932,23 @@ class _HoverableMatingMobileCardState extends State<_HoverableMatingMobileCard> 
                 ],
               ),
               const SizedBox(height: 8),
-              Text(
-                'Type: ${mating.matingType.label} • Attempt #${mating.attemptCount}',
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
-              ),
+              if (mating.isDirectOrImported)
+                Text(
+                  'Source: ${mating.sourceBadgeLabel.isNotEmpty ? mating.sourceBadgeLabel : 'Direct Entry'}',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0D9488)),
+                )
+              else
+                Text(
+                  'Type: ${mating.matingType.label} • Attempt #${mating.attemptCount}',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
               const SizedBox(height: 4),
               Text(
-                'Mated: ${mating.formattedMatingDate} • Exp. PD: ${mating.formattedExpectedPDDate}',
+                mating.isDirectOrImported
+                    ? (mating.isCalved && mating.actualCalvingDate != null
+                        ? 'Delivered: ${mating.formattedActualCalvingDate}'
+                        : 'Preg. Date: ${mating.formattedEffectivePregnancyDate} • Exp. Calving: ${mating.formattedExpectedCalvingDate}')
+                    : 'Mated: ${mating.formattedMatingDate} • Exp. PD: ${mating.formattedExpectedPDDate}',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -1808,6 +1985,18 @@ class _HoverableMatingMobileCardState extends State<_HoverableMatingMobileCard> 
                       ),
                       onPressed: widget.onRecordCalving,
                       child: const Text('Calving', style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                  if (widget.canEdit && (mating.isPregnant || mating.isPendingPD)) ...[
+                    const SizedBox(width: 6),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFEA580C),
+                        side: const BorderSide(color: Color(0xFFEA580C)),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      ),
+                      onPressed: widget.onRecordAbortion,
+                      child: const Text('Abortion', style: TextStyle(fontSize: 12)),
                     ),
                   ],
                   if (mating.isHighAlert || mating.attemptCount >= 3) ...[

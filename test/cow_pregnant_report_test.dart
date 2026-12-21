@@ -9,7 +9,6 @@ import 'package:get/get.dart' hide Response;
 import 'package:ayushka/app/data/models/cow_pregnant_report_model.dart';
 import 'package:ayushka/app/data/models/gaushala_model.dart';
 import 'package:ayushka/app/data/models/shed_model.dart';
-import 'package:ayushka/app/data/models/type_model.dart';
 import 'package:ayushka/app/data/models/user_model.dart';
 import 'package:ayushka/app/data/services/api_service.dart';
 import 'package:ayushka/app/data/services/gaushala_session_service.dart';
@@ -23,26 +22,10 @@ import 'package:ayushka/models/permission_model.dart';
 
 class _FakeApiService extends GetxService implements ApiService {
   final List<Map<String, dynamic>> capturedReportQueries = [];
-  String? capturedTypesGender;
 
   CowPregnantReportModel reportToReturn = CowPregnantReportModel.fromJson(
     _samplePayload,
   );
-
-  @override
-  Future<List<TypeModel>> getTypes({
-    String? gaushalaId,
-    String? tag,
-    String? gender,
-  }) async {
-    capturedTypesGender = gender;
-    return const [
-      TypeModel(id: 't1', typeName: 'milking & pregnent'),
-      TypeModel(id: 't2', typeName: 'milking & not pregnent'),
-      TypeModel(id: 't3', typeName: 'dry & pregnent'),
-      TypeModel(id: 't4', typeName: 'dry & not pregnent'),
-    ];
-  }
 
   @override
   Future<List<ShedModel>> getSheds({String? gaushalaId}) async {
@@ -55,15 +38,16 @@ class _FakeApiService extends GetxService implements ApiService {
   @override
   Future<CowPregnantReportModel> fetchCowPregnantReport({
     required String gaushalaId,
-    String? typeId,
-    String? type,
+    String? isMilking,
+    String? isPregnant,
     String? shedId,
     String? shedNumber,
     String? date,
   }) async {
     capturedReportQueries.add({
       'gaushalaId': gaushalaId,
-      'typeId': ?typeId,
+      'isMilking': isMilking ?? 'all',
+      'isPregnant': isPregnant ?? 'all',
       'shedNumber': ?shedNumber,
       'date': ?date,
     });
@@ -73,8 +57,8 @@ class _FakeApiService extends GetxService implements ApiService {
   @override
   Future<ExcelExportResult> exportCowPregnantReportExcel({
     required String gaushalaId,
-    String? typeId,
-    String? type,
+    String? isMilking,
+    String? isPregnant,
     String? shedId,
     String? shedNumber,
     String? date,
@@ -157,7 +141,8 @@ const Map<String, dynamic> _samplePayload = {
   'date': '2026-12-17',
   'displayDate': '17-12-2026',
   'filters': {
-    'type': {'_id': 't1', 'typeName': 'milking & pregnent'},
+    'isMilking': 'true',
+    'isPregnant': 'true',
     'shed': {'_id': 's1', 'shedName': 'Shed 1', 'shedNumber': '1'},
   },
   'totalCows': 2,
@@ -232,6 +217,8 @@ void main() {
       final model = CowPregnantReportModel.fromJson(_samplePayload);
       expect(model.gaushalaName, 'ayushka_navsari');
       expect(model.displayDate, '17-12-2026');
+      expect(model.filters?.isMilking, 'true');
+      expect(model.filters?.isPregnant, 'true');
       expect(model.totalCows, 2);
       expect(model.sheds.length, 1);
       expect(model.sheds.first.displayTitle, 'Shed 1');
@@ -243,7 +230,7 @@ void main() {
     });
 
     test(
-        'Controller loads female types/sheds and auto-reloads on filter changes',
+        'Controller loads sheds and auto-reloads on milking/pregnant filter changes',
         () async {
       final api = _FakeApiService();
       final controller = CowPregnantReportController(
@@ -253,14 +240,20 @@ void main() {
       );
 
       await controller.loadFiltersAndReport();
-      expect(api.capturedTypesGender, 'female');
-      expect(controller.availableTypes.length, 4);
       expect(controller.availableSheds.length, 2);
       expect(controller.reportData.value?.totalCows, 2);
+      expect(api.capturedReportQueries.last['isMilking'], 'all');
+      expect(api.capturedReportQueries.last['isPregnant'], 'all');
 
-      controller.setTypeId('t1');
+      controller.setIsMilking('true');
       await Future<void>.delayed(Duration.zero);
-      expect(api.capturedReportQueries.last['typeId'], 't1');
+      expect(api.capturedReportQueries.last['isMilking'], 'true');
+      expect(api.capturedReportQueries.last['isPregnant'], 'all');
+
+      controller.setIsPregnant('false');
+      await Future<void>.delayed(Duration.zero);
+      expect(api.capturedReportQueries.last['isMilking'], 'true');
+      expect(api.capturedReportQueries.last['isPregnant'], 'false');
 
       controller.setShedNumber('1');
       await Future<void>.delayed(Duration.zero);
@@ -269,6 +262,13 @@ void main() {
       controller.setDate(DateTime(2026, 12, 10));
       await Future<void>.delayed(Duration.zero);
       expect(api.capturedReportQueries.last['date'], '2026-12-10');
+
+      controller.clearFilters();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.selectedIsMilking.value, 'all');
+      expect(controller.selectedIsPregnant.value, 'all');
+      expect(api.capturedReportQueries.last['isMilking'], 'all');
+      expect(api.capturedReportQueries.last['isPregnant'], 'all');
     });
 
     testWidgets(
@@ -302,7 +302,12 @@ void main() {
 
       expect(find.text('Pregnant / Cattle Type Report'), findsWidgets);
       expect(find.text('Total: 2 Cows'), findsOneWidget);
-      expect(find.text('All Types'), findsOneWidget);
+      expect(find.text('Milking Status:'), findsOneWidget);
+      expect(find.text('Pregnant Status:'), findsOneWidget);
+      expect(find.text('Milking'), findsOneWidget);
+      expect(find.text('Non-Milking'), findsOneWidget);
+      expect(find.text('Pregnant'), findsOneWidget);
+      expect(find.text('Non-Pregnant'), findsOneWidget);
       expect(find.text('All Sheds'), findsOneWidget);
       expect(find.text('Download PDF'), findsOneWidget);
       expect(find.text('Export Excel'), findsNothing);
@@ -335,7 +340,8 @@ void main() {
       final smallReport = CowPregnantReportModel.fromJson(_samplePayload);
       final smallBytes = await CowPregnantReportPdfExporter.generatePdfBytes(
         report: smallReport,
-        selectedTypeName: 'milking & pregnent',
+        selectedIsMilking: 'true',
+        selectedIsPregnant: 'true',
       );
       expect(latin1.decode(smallBytes.sublist(0, 5)), '%PDF-');
       expect(_extractPdfPageCount(smallBytes), 1);
@@ -367,7 +373,8 @@ void main() {
         );
         final bytes = await CowPregnantReportPdfExporter.generatePdfBytes(
           report: report,
-          selectedTypeName: 'milking & pregnent',
+          selectedIsMilking: 'true',
+          selectedIsPregnant: 'true',
         );
         expect(latin1.decode(bytes.sublist(0, 5)), '%PDF-');
         expect(_hasA4PortraitMediaBox(bytes), true);

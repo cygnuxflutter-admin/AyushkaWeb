@@ -508,6 +508,19 @@ class MobileDrawer extends StatelessWidget {
                           }
                         },
                       ),
+                    if (isModVisible(PermissionModules.cow) &&
+                        hasAccess(PermissionModules.cow, PermissionSubModules.cowList))
+                      _DrawerItem(
+                        icon: PhosphorIconsRegular.heartbeat,
+                        label: 'Reproduction Reports',
+                        isSelected: currentRoute == AppRoutes.cowReproductionReport,
+                        onTap: () {
+                          Get.back();
+                          if (currentRoute != AppRoutes.cowReproductionReport) {
+                            Get.offNamed(AppRoutes.cowReproductionReport);
+                          }
+                        },
+                      ),
                     if (isModVisible(PermissionModules.shed) &&
                         hasAnyAccess(PermissionModules.shed, [
                           PermissionSubModules.shedList,

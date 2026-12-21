@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import '../../../core/values/app_colors.dart';
+import '../../../core/values/permission_constants.dart';
 import '../../../core/utils/responsive_layout.dart';
 import '../../../core/widgets/adaptive_dialog_frame.dart';
 import '../../../data/models/cow_mating_model.dart';
+import '../../../data/services/permission_service.dart';
 import 'edit_mating_dialog.dart';
+import 'record_abortion_dialog.dart';
 import 'record_calving_dialog.dart';
 import 'record_pd_dialog.dart';
 
@@ -30,6 +34,12 @@ class MatingDetailsDialog extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isMobile = ResponsiveLayout.isMobile(context);
+    final canEditMating = Get.isRegistered<PermissionService>()
+        ? Get.find<PermissionService>().canEdit(
+            PermissionModules.cowMating,
+            PermissionSubModules.matingList,
+          )
+        : true;
 
     final headerWidget = Container(
       padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24, vertical: isMobile ? 14 : 20),
@@ -163,21 +173,43 @@ class MatingDetailsDialog extends StatelessWidget {
                 children: [
                   _buildInfoRow('Cow Tag & Name', '${mating.cowTagId} ${mating.cowCalfName != null ? '(${mating.cowCalfName})' : ''}'),
                   const Divider(height: 16),
-                  _buildInfoRow('Mating Date & Time', '${mating.formattedMatingDate} (${mating.matingTime ?? 'Morning'})'),
-                  const Divider(height: 16),
-                  _buildInfoRow('Mating Type', mating.matingType.label),
-                  const Divider(height: 16),
-                  if (mating.matingType == MatingType.natural) ...[
-                    _buildInfoRow('Sire / Bull', mating.bullNameOrTag ?? 'Gaushala Bull'),
+                  if (mating.isDirectOrImported) ...[
+                    _buildInfoRow(
+                      'Entry Source',
+                      mating.sourceBadgeLabel.isNotEmpty
+                          ? mating.sourceBadgeLabel
+                          : mating.matingType.label,
+                    ),
+                    if (mating.effectivePregnancyDate != null) ...[
+                      const Divider(height: 16),
+                      _buildInfoRow('Pregnancy Date', mating.formattedEffectivePregnancyDate),
+                    ],
+                    if (mating.pdPerformedBy != null && mating.pdPerformedBy!.isNotEmpty) ...[
+                      const Divider(height: 16),
+                      _buildInfoRow('Performed By', mating.pdPerformedBy!),
+                    ],
                   ] else ...[
-                    _buildInfoRow('Semen Straw Code', mating.semenStrawCode ?? 'N/A'),
+                    _buildInfoRow(
+                      'Mating Date & Time',
+                      mating.matingDate != null
+                          ? '${mating.formattedMatingDate} (${mating.matingTime ?? 'Morning'})'
+                          : 'N/A',
+                    ),
                     const Divider(height: 16),
-                    _buildInfoRow('Semen Breed', mating.semenBreedName ?? 'Indigenous'),
+                    _buildInfoRow('Mating Type', mating.matingType.label),
                     const Divider(height: 16),
-                    _buildInfoRow('Semen Source', mating.semenSource ?? 'N/A'),
+                    if (mating.matingType == MatingType.natural) ...[
+                      _buildInfoRow('Sire / Bull', mating.bullNameOrTag ?? 'Gaushala Bull'),
+                    ] else if (mating.matingType == MatingType.artificial) ...[
+                      _buildInfoRow('Semen Straw Code', mating.semenStrawCode ?? 'N/A'),
+                      const Divider(height: 16),
+                      _buildInfoRow('Semen Breed', mating.semenBreedName ?? 'Indigenous'),
+                      const Divider(height: 16),
+                      _buildInfoRow('Semen Source', mating.semenSource ?? 'N/A'),
+                    ],
+                    const Divider(height: 16),
+                    _buildInfoRow('Inseminator', mating.inseminatorName ?? 'A.I. Technician'),
                   ],
-                  const Divider(height: 16),
-                  _buildInfoRow('Inseminator', mating.inseminatorName ?? 'A.I. Technician'),
                 ],
               ),
             ),
@@ -279,6 +311,48 @@ class MatingDetailsDialog extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 18),
+
+                    // Abortion Details Card (if Aborted)
+                    if (mating.isAborted) ...[
+                      Container(
+                        padding: EdgeInsets.all(isMobile ? 14 : 16),
+                        decoration: BoxDecoration(
+                          color: isDark ? AppColors.cardDark : AppColors.cardLight,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: const Color(0xFFEA580C).withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(PhosphorIconsRegular.prohibit, size: 18, color: Color(0xFFEA580C)),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Abortion / Pregnancy Loss Details',
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            _buildInfoRow('Abortion Date', mating.formattedAbortionDate),
+                            if (mating.abortionReason != null && mating.abortionReason!.isNotEmpty) ...[
+                              const Divider(height: 16),
+                              _buildInfoRow('Reason', mating.abortionReason!),
+                            ],
+                            if (mating.abortionRemarks != null && mating.abortionRemarks!.isNotEmpty) ...[
+                              const Divider(height: 16),
+                              _buildInfoRow('Veterinary Notes', mating.abortionRemarks!),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                    ],
 
                     // Calving Timeline Card (if Pregnant or Calved)
                     if (mating.isPregnant || mating.isCalved) ...[
@@ -416,6 +490,26 @@ class MatingDetailsDialog extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                     ],
+                    if (canEditMating && (mating.isPendingPD || mating.isPregnant)) ...[
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFEA580C),
+                            side: const BorderSide(color: Color(0xFFEA580C)),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            RecordAbortionDialog.show(context, mating);
+                          },
+                          icon: const Icon(PhosphorIconsRegular.prohibit, size: 18),
+                          label: const Text('Record Abortion'),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                     Row(
                       children: [
                         Expanded(
@@ -496,6 +590,23 @@ class MatingDetailsDialog extends StatelessWidget {
                             icon: const Icon(PhosphorIconsRegular.sparkle, size: 18),
                             label: const Text('Record Calving Event'),
                           ),
+                        if (canEditMating && (mating.isPendingPD || mating.isPregnant)) ...[
+                          const SizedBox(width: 10),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFFEA580C),
+                              side: const BorderSide(color: Color(0xFFEA580C)),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                              RecordAbortionDialog.show(context, mating);
+                            },
+                            icon: const Icon(PhosphorIconsRegular.prohibit, size: 18),
+                            label: const Text('Record Abortion'),
+                          ),
+                        ],
                       ],
                     ),
                   ],

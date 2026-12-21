@@ -8,6 +8,8 @@ class AddCowRequestModel {
   final String? dob;
   final String? calfName;
   final bool isFemale;
+  final bool isMilking;
+  final bool isPregnant;
   final String addedBy;
   final num calfWeight;
   final String avatarUrl;
@@ -27,6 +29,8 @@ class AddCowRequestModel {
     this.dob,
     this.calfName,
     required this.isFemale,
+    this.isMilking = false,
+    this.isPregnant = false,
     required this.addedBy,
     this.calfWeight = 0,
     this.avatarUrl = '',
@@ -45,6 +49,8 @@ class AddCowRequestModel {
       'type': type,
       'tag_id': tagId.trim().toUpperCase(),
       'isFemale': isFemale,
+      'isMilking': isFemale ? isMilking : false,
+      'isPregnant': isFemale ? isPregnant : false,
       'addedBy': addedBy,
       'calf_weight': calfWeight,
       'avatarUrl': avatarUrl,
@@ -105,6 +111,8 @@ class CowModel {
   final String tagId;
   final String? calfName;
   final bool isFemale;
+  final bool isMilking;
+  final bool isPregnant;
   final bool isDeleted;
   final bool isDied;
   final bool isActive;
@@ -157,16 +165,12 @@ class CowModel {
   String get columnFalitDate => formatYYMMDD(breedingDate);
   String get columnPregnancyDuration => calculateElapsedDuration(breedingDate, durationOverride: pregnancyDuration);
   String get columnPregnant {
-    if (pregnancyStatus?.isNotEmpty == true) return pregnancyStatus!;
-    final t = (cowType?.typeName ?? '').toLowerCase();
-    return t.contains('preg') ? 'Pregnant' : 'Open';
+    if (!isFemale) return '—';
+    return isPregnant ? 'Pregnant' : 'Non-Pregnant';
   }
   String get columnMilking {
-    if (milkingStatus?.isNotEmpty == true) return milkingStatus!;
-    final t = (cowType?.typeName ?? '').toLowerCase();
-    if (t.contains('milk') || t.contains('lact')) return 'Milking';
-    if (t.contains('dry')) return 'Dry';
-    return isFemale ? 'Dry' : '—';
+    if (!isFemale) return '—';
+    return isMilking ? 'Milking' : 'Non-Milking';
   }
   String get columnLastMating => lastMating?.isNotEmpty == true ? lastMating! : '—';
   String get columnShed {
@@ -348,6 +352,8 @@ class CowModel {
     required this.tagId,
     this.calfName,
     this.isFemale = true,
+    this.isMilking = false,
+    this.isPregnant = false,
     this.isDeleted = false,
     this.isDied = false,
     this.isActive = true,
@@ -430,11 +436,20 @@ class CowModel {
       return true;
     }();
 
+    final bool parsedIsMilking = parsedIsFemale
+        ? _parseBool(json['isMilking'] ?? json['is_milking'], defaultValue: false)
+        : false;
+    final bool parsedIsPregnant = parsedIsFemale
+        ? _parseBool(json['isPregnant'] ?? json['is_pregnant'], defaultValue: false)
+        : false;
+
     return CowModel(
       id: (json['_id'] ?? json['id']) as String? ?? '',
       tagId: (json['tag_id'] as String? ?? '').toUpperCase(),
       calfName: json['calf_name'] as String?,
       isFemale: parsedIsFemale,
+      isMilking: parsedIsMilking,
+      isPregnant: parsedIsPregnant,
       isDeleted: parsedIsDeleted,
       isDied: parsedIsDied,
       isActive: parsedIsActive,
@@ -500,11 +515,46 @@ class CowModel {
     );
   }
 
+  Map<String, dynamic> toJson() {
+    return {
+      '_id': id,
+      'tag_id': tagId,
+      if (calfName != null) 'calf_name': calfName,
+      'isFemale': isFemale,
+      'isMilking': isFemale ? isMilking : false,
+      'isPregnant': isFemale ? isPregnant : false,
+      'isDeleted': isDeleted,
+      'isDied': isDied,
+      'isActive': isActive,
+      'calf_weight': calfWeight,
+      if (avatarUrl != null) 'avatarUrl': avatarUrl,
+      if (dob != null) 'dob': dob,
+      if (deliveryTime != null) 'delivery_time': deliveryTime,
+      if (sendDiedDate != null) 'send_died_date': sendDiedDate,
+      if (purchaseDate != null) 'purchase_date': purchaseDate,
+      if (remark != null) 'remark': remark,
+      if (calvings != null) 'calvings': calvings,
+      if (lastCalvingDate != null) 'last_calving_date': lastCalvingDate,
+      if (calvingDuration != null) 'calving_duration': calvingDuration,
+      if (calfStatus != null) 'calf_status': calfStatus,
+      if (breedingDate != null) 'breeding_date': breedingDate,
+      if (pregnancyDuration != null) 'pregnancy_duration': pregnancyDuration,
+      if (pregnancyStatus != null) 'pregnancy_status': pregnancyStatus,
+      if (milkingStatus != null) 'milking_status': milkingStatus,
+      if (lastMating != null) 'last_mating': lastMating,
+      if (notes != null) 'notes': notes,
+      if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
+      if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
+    };
+  }
+
   CowModel copyWith({
     String? id,
     String? tagId,
     String? calfName,
     bool? isFemale,
+    bool? isMilking,
+    bool? isPregnant,
     bool? isDeleted,
     bool? isDied,
     bool? isActive,
@@ -541,6 +591,8 @@ class CowModel {
       tagId: tagId ?? this.tagId,
       calfName: calfName ?? this.calfName,
       isFemale: isFemale ?? this.isFemale,
+      isMilking: isMilking ?? this.isMilking,
+      isPregnant: isPregnant ?? this.isPregnant,
       isDeleted: isDeleted ?? this.isDeleted,
       isDied: isDied ?? this.isDied,
       isActive: isActive ?? this.isActive,

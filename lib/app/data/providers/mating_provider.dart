@@ -76,11 +76,59 @@ class MatingProvider {
     );
   }
 
+  Future<CowMatingModel> recordAbortion(
+    String id, {
+    String? abortionDate,
+    String? abortionReason,
+    String? remarks,
+  }) {
+    return _apiService.recordAbortion(
+      id,
+      abortionDate: abortionDate,
+      abortionReason: abortionReason,
+      remarks: remarks,
+    );
+  }
+
   Future<CowMatingModel> updateMating(String id, Map<String, dynamic> data) {
     return _apiService.updateMating(id, data);
   }
 
   Future<bool> deleteMating(String id) {
     return _apiService.deleteMating(id);
+  }
+
+  Future<CowMatingModel> recordDirectPregnancy({
+    String? gaushalaId,
+    required String cowId,
+    String? pregnancyDate,
+    int? pregnancyMonths,
+    String? expectedCalvingDate,
+    String? pdPerformedBy,
+    String? remarks,
+  }) {
+    return _apiService.recordDirectPregnancy(
+      gaushalaId: gaushalaId,
+      cowId: cowId,
+      pregnancyDate: pregnancyDate,
+      pregnancyMonths: pregnancyMonths,
+      expectedCalvingDate: expectedCalvingDate,
+      pdPerformedBy: pdPerformedBy,
+      remarks: remarks,
+    );
+  }
+
+  Future<CowMatingModel> recordDirectCalving({
+    String? gaushalaId,
+    required String cowId,
+    String? actualCalvingDate,
+    String? remarks,
+  }) {
+    return _apiService.recordDirectCalving(
+      gaushalaId: gaushalaId,
+      cowId: cowId,
+      actualCalvingDate: actualCalvingDate,
+      remarks: remarks,
+    );
   }
 }

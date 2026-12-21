@@ -1361,26 +1361,6 @@ class MilkMainView extends GetView<MilkController> {
             onPressed: () => controller.downloadTemplate(),
           ),
         ],
-        if (controller.canAddDistribution)
-          CustomButton(
-            text: '+ Distribute Milk',
-            icon: PhosphorIconsRegular.truck,
-            variant: ButtonVariant.secondary,
-            onPressed: () => AddDistributionDialog.show(
-              context,
-              milkDate: controller.selectedDate.value,
-            ),
-          ),
-        if (controller.canDeleteProduction)
-          CustomButton(
-            text: '+ Dispose Waste',
-            icon: Icons.delete_sweep_rounded,
-            variant: ButtonVariant.outlined,
-            onPressed: () => DisposeMilkDialog.show(
-              context,
-              milkDate: controller.selectedDateFormatted,
-            ),
-          ),
       ],
     );
 
@@ -2130,6 +2110,11 @@ class MilkMainView extends GetView<MilkController> {
 
   Widget _buildAlertCardItem(BuildContext context, NotificationModel notif, bool isDark) {
     final parsed = ParsedMilkAlert.fromNotification(notif);
+    final isIncrease = parsed.isIncrease;
+    final alertColor = isIncrease ? AppColors.primary : const Color(0xFFD32F2F);
+    final alertBgColor = isIncrease
+        ? AppColors.primary.withValues(alpha: 0.1)
+        : const Color(0xFFFDE8E8);
 
     return Material(
       color: Colors.transparent,
@@ -2175,13 +2160,13 @@ class MilkMainView extends GetView<MilkController> {
                         Container(
                           padding: const EdgeInsets.all(5),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFD32F2F).withValues(alpha: 0.12),
+                            color: alertColor.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Icon(
-                            Icons.crisis_alert_rounded,
+                          child: Icon(
+                            isIncrease ? Icons.trending_up_rounded : Icons.crisis_alert_rounded,
                             size: 15,
-                            color: Color(0xFFD32F2F),
+                            color: alertColor,
                           ),
                         ),
                         Container(
@@ -2206,27 +2191,27 @@ class MilkMainView extends GetView<MilkController> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFDE8E8),
+                              color: alertBgColor,
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(
-                                color: const Color(0xFFD32F2F).withValues(alpha: 0.3),
+                                color: alertColor.withValues(alpha: 0.3),
                               ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
-                                  Icons.trending_down_rounded,
+                                Icon(
+                                  isIncrease ? Icons.trending_up_rounded : Icons.trending_down_rounded,
                                   size: 12,
-                                  color: Color(0xFFD32F2F),
+                                  color: alertColor,
                                 ),
                                 const SizedBox(width: 3),
                                 Text(
                                   parsed.dropPercent!,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFFD32F2F),
+                                    color: alertColor,
                                   ),
                                 ),
                               ],
@@ -2394,20 +2379,6 @@ class MilkMainView extends GetView<MilkController> {
                         runSpacing: 8,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          CustomButton(
-                            text: 'Download Template',
-                            icon: PhosphorIconsRegular.fileArrowDown,
-                            variant: ButtonVariant.outlined,
-                            height: 40,
-                            onPressed: () => controller.downloadTemplate(),
-                          ),
-                          CustomButton(
-                            text: 'Bulk Upload Excel',
-                            icon: PhosphorIconsRegular.fileArrowUp,
-                            variant: ButtonVariant.outlined,
-                            height: 40,
-                            onPressed: () => controller.pickAndUploadExcel(context),
-                          ),
                           CustomButton(
                             text: '+ Bulk Entry (Shift)',
                             icon: Icons.groups_rounded,
@@ -2863,19 +2834,6 @@ class MilkMainView extends GetView<MilkController> {
                             style: TextStyle(fontSize: 13, color: AppColors.textSecondaryLight),
                             textAlign: TextAlign.center,
                           ),
-                          if (controller.canAddDistribution) ...[
-                            const SizedBox(height: 18),
-                            CustomButton(
-                              text: '+ Record Distribution',
-                              icon: PhosphorIconsRegular.truck,
-                              width: 200,
-                              height: 40,
-                              onPressed: () => AddDistributionDialog.show(
-                                context,
-                                milkDate: controller.selectedDate.value,
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),

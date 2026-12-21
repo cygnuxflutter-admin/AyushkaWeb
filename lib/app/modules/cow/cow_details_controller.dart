@@ -8,11 +8,14 @@ import '../../core/values/permission_constants.dart';
 import '../../core/widgets/custom_button.dart';
 import '../../core/widgets/custom_snackbar.dart';
 import '../../data/models/cow_model.dart';
+import '../../data/models/cow_reproduction_report_models.dart';
 import '../../data/models/user_model.dart';
 import '../../data/services/api_service.dart';
 import '../../data/services/permission_service.dart';
 import '../../data/services/storage_service.dart';
 import '../../routes/app_routes.dart';
+import '../mating/dialogs/direct_calving_dialog.dart';
+import '../mating/dialogs/direct_pregnancy_dialog.dart';
 import 'cow_controller.dart';
 import 'widgets/shed_transfer_history_dialog.dart';
 
@@ -30,12 +33,42 @@ class CowDetailsController extends GetxController {
   final RxBool isSidebarCollapsed = false.obs;
   final Rxn<UserModel> currentUser = Rxn<UserModel>();
   final RxBool isUpdatingStatus = false.obs;
+  final RxBool isLoadingReproductionReport = false.obs;
+  final RxString reproductionReportError = ''.obs;
+  final Rxn<ReproductionReportRow> reproductionRow =
+      Rxn<ReproductionReportRow>();
 
   @override
   void onInit() {
     super.onInit();
     currentUser.value = _storageService.getUser();
     _loadCow();
+    fetchReproductionReport();
+  }
+
+  Future<void> fetchReproductionReport() async {
+    final current = cow.value;
+    if (current == null || !current.isFemale || current.id.isEmpty) return;
+
+    isLoadingReproductionReport.value = true;
+    reproductionReportError.value = '';
+    try {
+      final res = await _apiService.fetchCowReproductionReport(
+        gaushalaId: current.gaushala?.id,
+        cowId: current.id,
+      );
+      if (res.rows.isNotEmpty) {
+        reproductionRow.value = res.rows.first;
+      } else if (res.sheds.isNotEmpty && res.sheds.first.rows.isNotEmpty) {
+        reproductionRow.value = res.sheds.first.rows.first;
+      } else {
+        reproductionRow.value = null;
+      }
+    } catch (e) {
+      reproductionReportError.value = e.toString().replaceFirst('Exception: ', '');
+    } finally {
+      isLoadingReproductionReport.value = false;
+    }
   }
 
   void _loadCow() {
@@ -80,6 +113,40 @@ class CowDetailsController extends GetxController {
       (_permissionService?.canView(PermissionModules.cow, PermissionSubModules.shedTransfer) ?? false) ||
       (_permissionService?.canView(PermissionModules.shed, PermissionSubModules.shedTransfer) ?? false) ||
       (currentUser.value?.isAdmin ?? false);
+
+  bool get canAddMating =>
+      _permissionService?.canAdd(PermissionModules.cowMating, PermissionSubModules.matingList) ??
+      (currentUser.value?.isAdmin ?? true);
+
+  Future<void> openDirectPregnancyDialog(BuildContext context) async {
+    final current = cow.value;
+    if (current == null || !current.isFemale) return;
+    await DirectPregnancyDialog.show(
+      context,
+      preselectedCow: current,
+      onSaved: () {
+        fetchReproductionReport();
+        if (Get.isRegistered<CowController>()) {
+          Get.find<CowController>().refreshCows();
+        }
+      },
+    );
+  }
+
+  Future<void> openDirectCalvingDialog(BuildContext context) async {
+    final current = cow.value;
+    if (current == null || !current.isFemale) return;
+    await DirectCalvingDialog.show(
+      context,
+      preselectedCow: current,
+      onSaved: () {
+        fetchReproductionReport();
+        if (Get.isRegistered<CowController>()) {
+          Get.find<CowController>().refreshCows();
+        }
+      },
+    );
+  }
 
   void toggleSidebar() {
     isSidebarCollapsed.toggle();

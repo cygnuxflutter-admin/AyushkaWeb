@@ -42,6 +42,8 @@ class AddCowController extends GetxController {
 
   // Observable form state
   final RxBool isFemale = true.obs;
+  final RxBool isMilking = false.obs;
+  final RxBool isPregnant = false.obs;
   final Rxn<DateTime> dob = Rxn<DateTime>();
   final Rxn<TimeOfDay> deliveryTime = Rxn<TimeOfDay>();
   final Rxn<DateTime> purchaseDate = Rxn<DateTime>();
@@ -123,6 +125,8 @@ class AddCowController extends GetxController {
       avatarUrlController.text = cow.avatarUrl ?? '';
       remarkController.text = cow.remark ?? '';
       isFemale.value = cow.isFemale;
+      isMilking.value = cow.isFemale ? cow.isMilking : false;
+      isPregnant.value = cow.isFemale ? cow.isPregnant : false;
 
       if (cow.dob != null && cow.dob!.isNotEmpty) {
         dob.value = DateTime.tryParse(cow.dob!);
@@ -519,6 +523,20 @@ class AddCowController extends GetxController {
 
   void setGender(bool female) {
     isFemale.value = female;
+    if (!female) {
+      isMilking.value = false;
+      isPregnant.value = false;
+    }
+  }
+
+  void setMilking(bool milking) {
+    if (!isFemale.value) return;
+    isMilking.value = milking;
+  }
+
+  void setPregnant(bool pregnant) {
+    if (!isFemale.value) return;
+    isPregnant.value = pregnant;
   }
 
   Future<void> retryCatalogs() async {
@@ -680,6 +698,8 @@ class AddCowController extends GetxController {
       dob: _formatDate(dob.value),
       calfName: calfNameController.text.trim(),
       isFemale: isFemale.value,
+      isMilking: isFemale.value ? isMilking.value : false,
+      isPregnant: isFemale.value ? isPregnant.value : false,
       addedBy: user.id,
       calfWeight: num.tryParse(calfWeightController.text.trim()) ?? 0,
       avatarUrl: avatarUrlController.text.trim(),
@@ -770,6 +790,8 @@ class AddCowController extends GetxController {
     purchaseDate.value = null;
     sendDiedDate.value = null;
     deliveryTime.value = null;
+    isMilking.value = false;
+    isPregnant.value = false;
   }
 
   void _resetForm() {
@@ -784,6 +806,8 @@ class AddCowController extends GetxController {
     selectedDam.value = null;
     selectedSire.value = null;
     isFemale.value = true;
+    isMilking.value = false;
+    isPregnant.value = false;
     dob.value = null;
     deliveryTime.value = null;
     purchaseDate.value = null;

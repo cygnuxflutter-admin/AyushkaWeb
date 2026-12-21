@@ -433,6 +433,18 @@ class WebSidebar extends StatelessWidget {
                               }
                             },
                           ),
+                          const SizedBox(height: 3),
+                          _SidebarNavItem(
+                            icon: PhosphorIconsRegular.heartbeat,
+                            label: 'Reproduction Reports',
+                            isSelected: currentRoute == AppRoutes.cowReproductionReport,
+                            isCollapsed: collapsed,
+                            onTap: () {
+                              if (currentRoute != AppRoutes.cowReproductionReport) {
+                                Get.offNamed(AppRoutes.cowReproductionReport);
+                              }
+                            },
+                          ),
                         ],
                       ],
                       if (isModVisible(PermissionModules.feedStock) &&
