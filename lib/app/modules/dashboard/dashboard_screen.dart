@@ -264,70 +264,83 @@ class DashboardScreen extends GetView<DashboardController> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Obx(
-                () => IconButton(
-                  icon: Icon(
-                    controller.isSidebarCollapsed.value
-                        ? Icons.menu_open_rounded
-                        : Icons.menu_rounded,
-                    size: 22,
+          Flexible(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Obx(
+                  () => IconButton(
+                    icon: Icon(
+                      controller.isSidebarCollapsed.value
+                          ? Icons.menu_open_rounded
+                          : Icons.menu_rounded,
+                      size: 22,
+                    ),
+                    tooltip: controller.isSidebarCollapsed.value
+                        ? 'Expand Sidebar'
+                        : 'Collapse Sidebar',
+                    onPressed: controller.toggleSidebar,
                   ),
-                  tooltip: controller.isSidebarCollapsed.value
-                      ? 'Expand Sidebar'
-                      : 'Collapse Sidebar',
-                  onPressed: controller.toggleSidebar,
                 ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.successBg,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: AppColors.success.withValues(alpha: 0.2)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        color: AppColors.success,
-                        shape: BoxShape.circle,
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.successBg,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: AppColors.success.withValues(alpha: 0.2)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                          color: AppColors.success,
+                          shape: BoxShape.circle,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    const Text(
-                      'STATION ONLINE',
-                      style: TextStyle(color: AppColors.success, fontSize: 11, fontWeight: FontWeight.bold),
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      const Text(
+                        'STATION ONLINE',
+                        style: TextStyle(color: AppColors.success, fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 14),
-              const Text(
-                'Ayushka Smart Dairy Workplace',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-              ),
-            ],
+                const SizedBox(width: 14),
+                const Flexible(
+                  child: Text(
+                    'Ayushka Smart Dairy Workplace',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
           ),
-          Row(
-            children: [
-              const GlobalGaushalaSelector(),
-              const SizedBox(width: 8),
-              const NotificationBellWidget(),
-              const SizedBox(width: 8),
-              IconButton(
-                icon: const Icon(Icons.refresh_rounded, size: 20),
-                tooltip: 'Refresh Farm Data',
-                onPressed: controller.refreshFarmData,
-              ),
-              const SizedBox(width: 10),
-              Obx(() => HeaderUserProfileBadge(user: controller.currentUser.value)),
-            ],
+          const SizedBox(width: 12),
+          Flexible(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const GlobalGaushalaSelector(),
+                const SizedBox(width: 8),
+                const NotificationBellWidget(),
+                const SizedBox(width: 8),
+                IconButton(
+                  icon: const Icon(Icons.refresh_rounded, size: 20),
+                  tooltip: 'Refresh Farm Data',
+                  onPressed: controller.refreshFarmData,
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Obx(() => HeaderUserProfileBadge(user: controller.currentUser.value)),
+                ),
+              ],
+            ),
           ),
         ],
       ),

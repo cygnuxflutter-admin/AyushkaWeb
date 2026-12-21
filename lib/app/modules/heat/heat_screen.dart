@@ -198,16 +198,23 @@ class HeatScreen extends GetView<HeatController> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              const Icon(PhosphorIconsRegular.fire, color: AppColors.primary, size: 22),
-              const SizedBox(width: 10),
-              Text(
-                'Estrus & Cow Heat Management',
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-              ),
-            ],
+          Expanded(
+            child: Row(
+              children: [
+                const Icon(PhosphorIconsRegular.fire, color: AppColors.primary, size: 22),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    'Estrus & Cow Heat Management',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
           ),
+          const SizedBox(width: 12),
           Row(
             children: [
               const GlobalGaushalaSelector(),

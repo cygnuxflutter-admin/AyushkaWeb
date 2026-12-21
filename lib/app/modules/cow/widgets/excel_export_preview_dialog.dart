@@ -648,8 +648,10 @@ class _ExcelExportPreviewDialogState extends State<ExcelExportPreviewDialog> {
     final screenWidth = MediaQuery.of(context).size.width;
     final screenHeight = MediaQuery.of(context).size.height;
 
-    final dialogWidth = (screenWidth * 0.94).clamp(900.0, 1400.0);
-    final dialogHeight = (screenHeight * 0.90).clamp(550.0, 850.0);
+    final maxAvailWidth = (screenWidth - 32).clamp(260.0, 1400.0);
+    final maxAvailHeight = (screenHeight - 32).clamp(280.0, 850.0);
+    final dialogWidth = (screenWidth * 0.94).clamp(260.0, maxAvailWidth);
+    final dialogHeight = (screenHeight * 0.90).clamp(280.0, maxAvailHeight);
 
     final displayedCows = _displayedPreviewCows;
     final exportableTotal = _exportableCows.length;

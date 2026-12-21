@@ -110,17 +110,22 @@ class DashboardKpiStrip extends StatelessWidget {
     }
 
     if (isTablet) {
-      return Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: cards.map((c) => SizedBox(
-          width: (MediaQuery.of(context).size.width - 64) / 2,
-          child: _KpiCardItem(
-            data: c,
-            isSelected: selectedTabIndex == c.index,
-            onTap: () => onTabSelected(c.index),
-          ),
-        )).toList(),
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final cardWidth = (constraints.maxWidth - 12) / 2;
+          return Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: cards.map((c) => SizedBox(
+              width: cardWidth > 0 ? cardWidth : constraints.maxWidth,
+              child: _KpiCardItem(
+                data: c,
+                isSelected: selectedTabIndex == c.index,
+                onTap: () => onTabSelected(c.index),
+              ),
+            )).toList(),
+          );
+        },
       );
     }
 

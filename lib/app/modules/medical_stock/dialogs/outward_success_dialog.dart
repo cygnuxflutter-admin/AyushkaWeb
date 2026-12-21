@@ -33,9 +33,12 @@ class OutwardSuccessDialog extends StatelessWidget {
       elevation: 12,
       backgroundColor: Colors.white,
       clipBehavior: Clip.antiAlias,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 620),
+        constraints: BoxConstraints(
+          maxWidth: 620,
+          maxHeight: MediaQuery.of(context).size.height * 0.90,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -101,47 +104,57 @@ class OutwardSuccessDialog extends StatelessWidget {
             ),
 
             // Summary Information
-            Padding(
-              padding: const EdgeInsets.all(22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Overview Box
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF9FAF7),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.borderLight),
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              txn?.itemName ?? item?.itemName ?? 'Medicine',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimaryLight,
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                '${txn?.quantity.toStringAsFixed(0) ?? '0'} ${txn?.unit ?? item?.unit ?? 'Units'} Dispensed',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                  color: AppColors.primary,
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Overview Box
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF9FAF7),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.borderLight),
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  txn?.itemName ?? item?.itemName ?? 'Medicine',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.textPrimaryLight,
+                                  ),
                                 ),
                               ),
-                            ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primary.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    '${txn?.quantity.toStringAsFixed(0) ?? '0'} ${txn?.unit ?? item?.unit ?? 'Units'} Dispensed',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                         const Divider(height: 20),
@@ -196,15 +209,19 @@ class OutwardSuccessDialog extends StatelessWidget {
                     children: [
                       const Icon(PhosphorIconsRegular.stack, size: 18, color: AppColors.primary),
                       const SizedBox(width: 8),
-                      const Text(
-                        'FEFO Batch Deduction Breakdown',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimaryLight,
+                      const Expanded(
+                        child: Text(
+                          'FEFO Batch Deduction Breakdown',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textPrimaryLight,
+                          ),
                         ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 8),
                       Text(
                         '${deductions.length} batch${deductions.length > 1 ? 'es' : ''} consumed',
                         style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight),
@@ -285,6 +302,7 @@ class OutwardSuccessDialog extends StatelessWidget {
                 ],
               ),
             ),
+            ),
 
             // Modal Footer
             Container(
@@ -296,12 +314,14 @@ class OutwardSuccessDialog extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  CustomButton(
-                    text: 'Close & Continue',
-                    variant: ButtonVariant.primary,
-                    icon: PhosphorIconsRegular.check,
-                    height: 42,
-                    onPressed: () => Navigator.of(context).pop(),
+                  Flexible(
+                    child: CustomButton(
+                      text: 'Close & Continue',
+                      variant: ButtonVariant.primary,
+                      icon: PhosphorIconsRegular.check,
+                      height: 42,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
                   ),
                 ],
               ),

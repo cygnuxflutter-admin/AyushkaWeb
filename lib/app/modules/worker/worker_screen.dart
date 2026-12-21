@@ -233,45 +233,52 @@ class WorkerScreen extends GetView<WorkerController> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Obx(
-                () => IconButton(
-                  icon: Icon(
-                    controller.isSidebarCollapsed.value
-                        ? Icons.menu_open_rounded
-                        : Icons.menu_rounded,
-                    size: 22,
-                  ),
-                  tooltip: controller.isSidebarCollapsed.value
-                      ? 'Expand Sidebar'
-                      : 'Collapse Sidebar',
-                  onPressed: controller.toggleSidebar,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Text(
-                  'OPERATIONS',
-                  style: TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
+          Expanded(
+            child: Row(
+              children: [
+                Obx(
+                  () => IconButton(
+                    icon: Icon(
+                      controller.isSidebarCollapsed.value
+                          ? Icons.menu_open_rounded
+                          : Icons.menu_rounded,
+                      size: 22,
+                    ),
+                    tooltip: controller.isSidebarCollapsed.value
+                        ? 'Expand Sidebar'
+                        : 'Collapse Sidebar',
+                    onPressed: controller.toggleSidebar,
                   ),
                 ),
-              ),
-              const SizedBox(width: 14),
-              const Text(
-                'Department & Worker Management',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-            ],
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    'OPERATIONS',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Flexible(
+                  child: Text(
+                    'Department & Worker Management',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
           ),
+          const SizedBox(width: 12),
           Row(
             children: [
               const GlobalGaushalaSelector(),

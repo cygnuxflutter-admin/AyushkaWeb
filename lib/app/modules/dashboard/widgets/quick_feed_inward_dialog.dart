@@ -80,7 +80,7 @@ class _QuickFeedInwardDialogState extends State<QuickFeedInwardDialog> {
       backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
           child: Form(
             key: _formKey,
@@ -240,21 +240,30 @@ class _QuickFeedInwardDialogState extends State<QuickFeedInwardDialog> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    CustomButton(
-                      text: 'Cancel',
-                      variant: ButtonVariant.outlined,
-                      height: 42,
-                      width: 100,
-                      onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 100),
+                        child: CustomButton(
+                          text: 'Cancel',
+                          variant: ButtonVariant.outlined,
+                          height: 42,
+                          onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 12),
-                    CustomButton(
-                      text: 'Record Inward',
-                      icon: PhosphorIconsRegular.arrowDownLeft,
-                      height: 42,
-                      width: 160,
-                      isLoading: _isSubmitting,
-                      onPressed: _handleSubmit,
+                    Flexible(
+                      flex: 2,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 160),
+                        child: CustomButton(
+                          text: 'Record Inward',
+                          icon: PhosphorIconsRegular.arrowDownLeft,
+                          height: 42,
+                          isLoading: _isSubmitting,
+                          onPressed: _handleSubmit,
+                        ),
+                      ),
                     ),
                   ],
                 ),
