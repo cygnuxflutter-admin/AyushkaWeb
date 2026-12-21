@@ -8,7 +8,7 @@ enum MatingStatus {
   pregnant('PREGNANT', 'Confirmed Pregnant', Color(0xFF10B981), Color(0xFFECFDF5), PhosphorIconsRegular.heartStraight),
   failed('FAILED', 'Failed / Open', Color(0xFFEF4444), Color(0xFFFEF2F2), PhosphorIconsRegular.xCircle),
   calved('CALVED', 'Calved Successfully', Color(0xFF0D9488), Color(0xFFF0FDFA), PhosphorIconsRegular.sparkle),
-  aborted('ABORTED', 'Aborted / Loss', Color(0xFF6B7280), Color(0xFFF3F4F6), PhosphorIconsRegular.prohibit);
+  aborted('ABORTED', 'Aborted / Loss', Color(0xFFEA580C), Color(0xFFFFF7ED), PhosphorIconsRegular.prohibit);
 
   final String code;
   final String label;
@@ -31,7 +31,9 @@ enum MatingStatus {
 /// Insemination / Mating type.
 enum MatingType {
   natural('NATURAL', 'Natural Service', PhosphorIconsRegular.cow),
-  artificial('ARTIFICIAL', 'Artificial Insemination (AI)', PhosphorIconsRegular.syringe);
+  artificial('ARTIFICIAL', 'Artificial Insemination (AI)', PhosphorIconsRegular.syringe),
+  direct('DIRECT', 'Direct Entry', PhosphorIconsRegular.notePencil),
+  unknown('UNKNOWN', 'Unknown', PhosphorIconsRegular.question);
 
   final String code;
   final String label;
@@ -40,11 +42,11 @@ enum MatingType {
   const MatingType(this.code, this.label, this.icon);
 
   static MatingType fromCode(String? code) {
-    if (code == null) return MatingType.natural;
+    if (code == null || code.trim().isEmpty) return MatingType.unknown;
     final upper = code.trim().toUpperCase();
     return MatingType.values.firstWhere(
       (t) => t.code == upper,
-      orElse: () => MatingType.natural,
+      orElse: () => MatingType.unknown,
     );
   }
 }
@@ -86,6 +88,8 @@ class CowMatingModel {
   final DateTime? matingDate;
   final String? matingTime;
   final MatingType matingType;
+  final String? entrySource;
+  final DateTime? pregnancyDate;
   final String? bullId;
   final String? bullNameOrTag;
   final String? semenStrawCode;
@@ -106,6 +110,9 @@ class CowMatingModel {
   final DateTime? expectedCalvingDate;
   final DateTime? actualCalvingDate;
   final String? calvingRemarks;
+  final DateTime? abortionDate;
+  final String? abortionReason;
+  final String? abortionRemarks;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -123,6 +130,8 @@ class CowMatingModel {
     this.matingDate,
     this.matingTime,
     this.matingType = MatingType.natural,
+    this.entrySource,
+    this.pregnancyDate,
     this.bullId,
     this.bullNameOrTag,
     this.semenStrawCode,
@@ -143,6 +152,9 @@ class CowMatingModel {
     this.expectedCalvingDate,
     this.actualCalvingDate,
     this.calvingRemarks,
+    this.abortionDate,
+    this.abortionReason,
+    this.abortionRemarks,
     this.createdAt,
     this.updatedAt,
   });
@@ -151,10 +163,40 @@ class CowMatingModel {
   bool get isPregnant => status == MatingStatus.pregnant;
   bool get isCalved => status == MatingStatus.calved;
   bool get isFailed => status == MatingStatus.failed;
+  bool get isAborted => status == MatingStatus.aborted;
   bool get isHighAlert => isRepeatBreederAlert || attemptCount >= 3;
   bool get isDueForPD => isPDDue;
   int get failedMatingAttempts => attemptCount;
   String? get breedName => semenBreedName;
+  bool get isDirectEntry =>
+      entrySource == 'DIRECT_PREGNANCY' ||
+      entrySource == 'DIRECT_DELIVERY' ||
+      matingType == MatingType.direct;
+  bool get isImported => entrySource == 'IMPORT';
+  bool get isDirectOrImported => isDirectEntry || isImported;
+
+  String get sourceBadgeLabel {
+    if (isImported) return 'Imported';
+    if (entrySource == 'DIRECT_DELIVERY') return 'Direct Delivery';
+    if (entrySource == 'DIRECT_PREGNANCY' || matingType == MatingType.direct) {
+      return 'Direct Entry';
+    }
+    return '';
+  }
+
+  /// Fallback order for pregnancy date display: matingDate -> pregnancyDate -> pdDate
+  DateTime? get effectivePregnancyDate => matingDate ?? pregnancyDate ?? pdDate;
+
+  String get formattedEffectivePregnancyDate {
+    final d = effectivePregnancyDate;
+    if (d == null) return 'N/A';
+    return DateFormat('dd MMM yyyy').format(d);
+  }
+
+  String get formattedPregnancyDate {
+    if (pregnancyDate == null) return 'N/A';
+    return DateFormat('dd MMM yyyy').format(pregnancyDate!);
+  }
   String get bullDisplayName => bullNameOrTag?.isNotEmpty == true
       ? bullNameOrTag!
       : (bullId?.isNotEmpty == true ? bullId! : 'Natural Sire');
@@ -185,6 +227,11 @@ class CowMatingModel {
   String get formattedActualCalvingDate {
     if (actualCalvingDate == null) return 'N/A';
     return DateFormat('dd MMM yyyy').format(actualCalvingDate!);
+  }
+
+  String get formattedAbortionDate {
+    if (abortionDate == null) return 'N/A';
+    return DateFormat('dd MMM yyyy').format(abortionDate!);
   }
 
   /// Number of days elapsed between mating and actual calving.
@@ -360,6 +407,8 @@ class CowMatingModel {
     }
 
     final parsedMatingDate = parseDate(json['matingDate'] ?? json['mating_date']);
+    final parsedPregnancyDate = parseDate(json['pregnancyDate'] ?? json['pregnancy_date']);
+    final rawEntrySource = (json['entrySource'] ?? json['entry_source'])?.toString().trim().toUpperCase();
 
     return CowMatingModel(
       id: (json['_id'] ?? json['id'] ?? '').toString(),
@@ -375,6 +424,8 @@ class CowMatingModel {
       matingDate: parsedMatingDate,
       matingTime: (json['matingTime'] ?? json['mating_time'])?.toString(),
       matingType: MatingType.fromCode((json['matingType'] ?? json['mating_type'])?.toString()),
+      entrySource: (rawEntrySource != null && rawEntrySource.isNotEmpty) ? rawEntrySource : null,
+      pregnancyDate: parsedPregnancyDate,
       bullId: bId,
       bullNameOrTag: bName,
       semenStrawCode: (json['semenStrawCode'] ?? json['semen_straw_code'])?.toString(),
@@ -394,9 +445,13 @@ class CowMatingModel {
       pdPerformedBy: (json['pdPerformedBy'] ?? json['pd_performed_by'])?.toString(),
       pdRemarks: (json['pdRemarks'] ?? json['pd_remarks'])?.toString(),
       expectedCalvingDate: parseDate(json['expectedCalvingDate'] ?? json['expected_calving_date']) ??
-          parsedMatingDate?.add(const Duration(days: fixedStandardGestationDays)),
+          parsedMatingDate?.add(const Duration(days: fixedStandardGestationDays)) ??
+          parsedPregnancyDate?.add(const Duration(days: fixedStandardGestationDays)),
       actualCalvingDate: parseDate(json['actualCalvingDate'] ?? json['actual_calving_date'] ?? json['calvingDate']),
       calvingRemarks: (json['calvingRemarks'] ?? json['calving_remarks'])?.toString(),
+      abortionDate: parseDate(json['abortionDate'] ?? json['abortion_date']),
+      abortionReason: (json['abortionReason'] ?? json['abortion_reason'])?.toString(),
+      abortionRemarks: (json['abortionRemarks'] ?? json['abortion_remarks'])?.toString(),
       createdAt: parseDate(json['createdAt'] ?? json['created_at']),
       updatedAt: parseDate(json['updatedAt'] ?? json['updated_at']),
     );
@@ -411,6 +466,8 @@ class CowMatingModel {
       if (matingDate != null) 'matingDate': DateFormat('yyyy-MM-dd').format(matingDate!),
       if (matingTime != null && matingTime!.isNotEmpty) 'matingTime': matingTime,
       'matingType': matingType.code,
+      if (entrySource != null && entrySource!.isNotEmpty) 'entrySource': entrySource,
+      if (pregnancyDate != null) 'pregnancyDate': DateFormat('yyyy-MM-dd').format(pregnancyDate!),
       if (bullId != null && bullId!.isNotEmpty) 'bullId': bullId,
       if (bullNameOrTag != null && bullNameOrTag!.isNotEmpty) 'bullNameOrTag': bullNameOrTag,
       if (semenStrawCode != null && semenStrawCode!.isNotEmpty) 'semenStrawCode': semenStrawCode,
@@ -437,6 +494,8 @@ class CowMatingModel {
     DateTime? matingDate,
     String? matingTime,
     MatingType? matingType,
+    String? entrySource,
+    DateTime? pregnancyDate,
     String? bullId,
     String? bullNameOrTag,
     String? semenStrawCode,
@@ -457,6 +516,9 @@ class CowMatingModel {
     DateTime? expectedCalvingDate,
     DateTime? actualCalvingDate,
     String? calvingRemarks,
+    DateTime? abortionDate,
+    String? abortionReason,
+    String? abortionRemarks,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -474,6 +536,8 @@ class CowMatingModel {
       matingDate: matingDate ?? this.matingDate,
       matingTime: matingTime ?? this.matingTime,
       matingType: matingType ?? this.matingType,
+      entrySource: entrySource ?? this.entrySource,
+      pregnancyDate: pregnancyDate ?? this.pregnancyDate,
       bullId: bullId ?? this.bullId,
       bullNameOrTag: bullNameOrTag ?? this.bullNameOrTag,
       semenStrawCode: semenStrawCode ?? this.semenStrawCode,
@@ -494,6 +558,9 @@ class CowMatingModel {
       expectedCalvingDate: expectedCalvingDate ?? this.expectedCalvingDate,
       actualCalvingDate: actualCalvingDate ?? this.actualCalvingDate,
       calvingRemarks: calvingRemarks ?? this.calvingRemarks,
+      abortionDate: abortionDate ?? this.abortionDate,
+      abortionReason: abortionReason ?? this.abortionReason,
+      abortionRemarks: abortionRemarks ?? this.abortionRemarks,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

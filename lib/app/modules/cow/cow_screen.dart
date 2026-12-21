@@ -932,7 +932,6 @@ class CowScreen extends GetView<CowController> {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
             child: Obx(() {
               final activeStatus = controller.selectedStatusFilter.value;
-              final activeType = controller.selectedTypeFilter.value;
               final activeBreed = controller.selectedBreedFilter.value;
               final activeShed = controller.selectedShedFilter.value;
               final activeMilking = controller.selectedMilkingFilter.value;
@@ -940,7 +939,6 @@ class CowScreen extends GetView<CowController> {
               final isSortActive = controller.activeTableSortColumn.value != null;
 
               final hasFilters = activeStatus != 'all' ||
-                  activeType != 'all' ||
                   activeBreed != 'all' ||
                   activeShed != 'all' ||
                   activeMilking != 'all' ||
@@ -987,21 +985,6 @@ class CowScreen extends GetView<CowController> {
                               PopupMenuItem(value: 'deleted', child: Text('Deleted')),
                             ],
                             onSelected: (val) => controller.selectedStatusFilter.value = val,
-                            isDark: isDark,
-                          ),
-                          const SizedBox(width: 8),
-
-                          // Type Filter
-                          _buildFilterPill(
-                            label: 'Type',
-                            currentValue: activeType,
-                            items: [
-                              const PopupMenuItem(value: 'all', child: Text('All Types')),
-                              ...controller.availableTypes.map(
-                                (t) => PopupMenuItem(value: t, child: Text(t)),
-                              ),
-                            ],
-                            onSelected: (val) => controller.selectedTypeFilter.value = val,
                             isDark: isDark,
                           ),
                           const SizedBox(width: 8),
@@ -1055,13 +1038,15 @@ class CowScreen extends GetView<CowController> {
                           // Milking Filter
                           _buildFilterPill(
                             label: 'Milking',
-                            currentValue: activeMilking,
+                            currentValue: activeMilking == 'true'
+                                ? 'Milking'
+                                : (activeMilking == 'false' ? 'Non-Milking' : 'all'),
                             items: const [
-                              PopupMenuItem(value: 'all', child: Text('All Milking')),
-                              PopupMenuItem(value: 'milking', child: Text('Milking')),
-                              PopupMenuItem(value: 'dry', child: Text('Dry')),
+                              PopupMenuItem(value: 'all', child: Text('All')),
+                              PopupMenuItem(value: 'true', child: Text('Milking')),
+                              PopupMenuItem(value: 'false', child: Text('Non-Milking')),
                             ],
-                            onSelected: (val) => controller.selectedMilkingFilter.value = val,
+                            onSelected: (val) => controller.setMilkingFilter(val),
                             isDark: isDark,
                           ),
                           const SizedBox(width: 8),
@@ -1069,13 +1054,15 @@ class CowScreen extends GetView<CowController> {
                           // Pregnancy Filter
                           _buildFilterPill(
                             label: 'Pregnancy',
-                            currentValue: activePregnancy,
+                            currentValue: activePregnancy == 'true'
+                                ? 'Pregnant'
+                                : (activePregnancy == 'false' ? 'Non-Pregnant' : 'all'),
                             items: const [
-                              PopupMenuItem(value: 'all', child: Text('All Pregnancy')),
-                              PopupMenuItem(value: 'pregnant', child: Text('Pregnant')),
-                              PopupMenuItem(value: 'open', child: Text('Open')),
+                              PopupMenuItem(value: 'all', child: Text('All')),
+                              PopupMenuItem(value: 'true', child: Text('Pregnant')),
+                              PopupMenuItem(value: 'false', child: Text('Non-Pregnant')),
                             ],
-                            onSelected: (val) => controller.selectedPregnancyFilter.value = val,
+                            onSelected: (val) => controller.setPregnancyFilter(val),
                             isDark: isDark,
                           ),
 
@@ -1083,16 +1070,7 @@ class CowScreen extends GetView<CowController> {
                           if (hasFilters) ...[
                             const SizedBox(width: 10),
                             InkWell(
-                              onTap: () {
-                                controller.selectedStatusFilter.value = 'all';
-                                controller.selectedTypeFilter.value = 'all';
-                                controller.selectedBreedFilter.value = 'all';
-                                controller.selectedShedFilter.value = 'all';
-                                controller.selectedMilkingFilter.value = 'all';
-                                controller.selectedPregnancyFilter.value = 'all';
-                                controller.searchQuery.value = '';
-                                controller.searchController.clear();
-                              },
+                              onTap: () => controller.clearFilters(),
                               borderRadius: BorderRadius.circular(6),
                               child: const Padding(
                                 padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -1348,12 +1326,17 @@ class CowScreen extends GetView<CowController> {
                                 canDelete: controller.canDeleteCow,
                                 canTransferShed: controller.canTransferShed,
                                 canViewShedTransferHistory: controller.canViewShedTransferHistory,
+                                canAddMating: controller.canAddMating,
                                 onView: () => controller.openCowDetailsDialog(context, cow),
                                 onEdit: () => controller.goToEditCow(cow),
                                 onTransferShed: () =>
                                     controller.openShedTransferDialog(context, cow: cow),
                                 onViewHistory: () =>
                                     controller.openShedTransferHistoryDialog(context, cow: cow),
+                                onAddPregnancy: () =>
+                                    controller.openDirectPregnancyDialog(context, cow: cow),
+                                onRecordDelivery: () =>
+                                    controller.openDirectCalvingDialog(context, cow: cow),
                                 onToggleStatus: () => controller.confirmToggleCowStatus(context, cow),
                                 onMarkDied: () => controller.showMarkDiedDialog(context, cow),
                                 onDelete: () => controller.confirmDeleteCow(context, cow),
@@ -1625,11 +1608,9 @@ class CowScreen extends GetView<CowController> {
             height: 40,
             onPressed: () {
               controller.selectedStatusFilter.value = 'all';
-              controller.selectedTypeFilter.value = 'all';
               controller.selectedBreedFilter.value = 'all';
               controller.selectedShedFilter.value = 'all';
-              controller.selectedMilkingFilter.value = 'all';
-              controller.selectedPregnancyFilter.value = 'all';
+              controller.clearFilters();
               controller.searchQuery.value = '';
               controller.searchController.clear();
               controller.activeTableSortColumn.value = null;
@@ -2064,6 +2045,46 @@ class CowScreen extends GetView<CowController> {
                             ),
                           ),
                         ),
+                        if (cow.isFemale) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: cow.isMilking
+                                  ? (isDark ? const Color(0xFF0F3E2E) : const Color(0xFFDCFCE7))
+                                  : (isDark ? AppColors.surfaceDark : const Color(0xFFF3F4F6)),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              cow.isMilking ? 'Milking' : 'Non-Milking',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: cow.isMilking
+                                    ? (isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D))
+                                    : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: cow.isPregnant
+                                  ? (isDark ? const Color(0xFF381B2B) : const Color(0xFFFFE4E6))
+                                  : (isDark ? AppColors.surfaceDark : const Color(0xFFF3F4F6)),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              cow.isPregnant ? 'Pregnant' : 'Non-Pregnant',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: cow.isPregnant
+                                    ? (isDark ? const Color(0xFFFB7185) : const Color(0xFFBE123C))
+                                    : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ],
@@ -2136,8 +2157,11 @@ class CowScreen extends GetView<CowController> {
                           canDelete: controller.canDeleteCow,
                           canTransferShed: controller.canTransferShed,
                           canViewShedTransferHistory: controller.canViewShedTransferHistory,
+                          canAddMating: controller.canAddMating,
                           onTransferShed: () => controller.openShedTransferDialog(context, cow: cow),
                           onViewHistory: () => controller.openShedTransferHistoryDialog(context, cow: cow),
+                          onAddPregnancy: () => controller.openDirectPregnancyDialog(context, cow: cow),
+                          onRecordDelivery: () => controller.openDirectCalvingDialog(context, cow: cow),
                           onToggleStatus: () => controller.confirmToggleCowStatus(context, cow),
                           onMarkDied: () => controller.showMarkDiedDialog(context, cow),
                           onDelete: () => controller.confirmDeleteCow(context, cow),
@@ -2534,7 +2558,8 @@ class _HoverableCowTableRow extends StatelessWidget {
   }
 
   Widget _buildPregnantBadge(String text) {
-    final isPreg = text.toLowerCase().contains('preg');
+    final lower = text.trim().toLowerCase();
+    final isPreg = lower == 'pregnant';
     if (isPreg) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
@@ -2570,8 +2595,8 @@ class _HoverableCowTableRow extends StatelessWidget {
   }
 
   Widget _buildMilkingBadge(String text) {
-    final lower = text.toLowerCase();
-    if (lower.contains('milk')) {
+    final lower = text.trim().toLowerCase();
+    if (lower == 'milking') {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
         decoration: BoxDecoration(
@@ -2587,19 +2612,19 @@ class _HoverableCowTableRow extends StatelessWidget {
           ),
         ),
       );
-    } else if (lower.contains('dry')) {
+    } else if (lower == 'non-milking' || lower == 'dry') {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF3E2C0F) : const Color(0xFFFEF3C7),
+          color: isDark ? AppColors.surfaceDark : const Color(0xFFF3F4F6),
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
-          'Dry',
+          text,
           style: TextStyle(
             fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+            fontWeight: FontWeight.w500,
+            color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
           ),
         ),
       );
@@ -2657,10 +2682,13 @@ class _PinnedActionCell extends StatelessWidget {
   final bool canDelete;
   final bool canTransferShed;
   final bool canViewShedTransferHistory;
+  final bool canAddMating;
   final VoidCallback onView;
   final VoidCallback onEdit;
   final VoidCallback onTransferShed;
   final VoidCallback onViewHistory;
+  final VoidCallback? onAddPregnancy;
+  final VoidCallback? onRecordDelivery;
   final VoidCallback onToggleStatus;
   final VoidCallback onMarkDied;
   final VoidCallback onDelete;
@@ -2675,10 +2703,13 @@ class _PinnedActionCell extends StatelessWidget {
     required this.canDelete,
     required this.canTransferShed,
     required this.canViewShedTransferHistory,
+    this.canAddMating = false,
     required this.onView,
     required this.onEdit,
     required this.onTransferShed,
     required this.onViewHistory,
+    this.onAddPregnancy,
+    this.onRecordDelivery,
     required this.onToggleStatus,
     required this.onMarkDied,
     required this.onDelete,
@@ -2774,11 +2805,12 @@ class _PinnedActionCell extends StatelessWidget {
   Widget _buildMoreMenu(BuildContext context) {
     final hasTransfer = cow.canTransferShed && canTransferShed;
     final hasViewHistory = canViewShedTransferHistory;
+    final canDirectRepro = canAddMating && cow.isFemale && cow.isActive && !cow.isDead && !cow.isDeleted;
     final canToggle = cow.canEdit && canEdit;
     final canDied = !cow.isDeleted && !cow.isDelete && cow.canEdit && canEdit;
     final canDel = !cow.isDeleted && !cow.isDelete && canDelete;
 
-    if (!hasTransfer && !hasViewHistory && !canToggle && !canDied && !canDel) {
+    if (!hasTransfer && !hasViewHistory && !canDirectRepro && !canToggle && !canDied && !canDel) {
       return const SizedBox(width: 28, height: 28);
     }
 
@@ -2819,6 +2851,7 @@ class _PinnedActionCell extends StatelessWidget {
 
     final hasTransfer = cow.canTransferShed && canTransferShed;
     final hasViewHistory = canViewShedTransferHistory;
+    final canDirectRepro = canAddMating && cow.isFemale && cow.isActive && !cow.isDead && !cow.isDeleted;
     final canToggle = cow.canEdit && canEdit;
     final canDied = !cow.isDeleted && !cow.isDelete && cow.canEdit && canEdit;
     final canDel = !cow.isDeleted && !cow.isDelete && canDelete;
@@ -2854,6 +2887,28 @@ class _PinnedActionCell extends StatelessWidget {
               ],
             ),
           ),
+        if (canDirectRepro) ...[
+          const PopupMenuItem(
+            value: 'add_pregnancy',
+            child: Row(
+              children: [
+                Icon(PhosphorIconsRegular.heartStraight, size: 16, color: Color(0xFF10B981)),
+                SizedBox(width: 8),
+                Text('Add Pregnancy (Direct)', style: TextStyle(fontSize: 12.5)),
+              ],
+            ),
+          ),
+          const PopupMenuItem(
+            value: 'record_delivery',
+            child: Row(
+              children: [
+                Icon(PhosphorIconsRegular.sparkle, size: 16, color: Color(0xFF0D9488)),
+                SizedBox(width: 8),
+                Text('Record Delivery (Direct)', style: TextStyle(fontSize: 12.5)),
+              ],
+            ),
+          ),
+        ],
         if (canToggle)
           PopupMenuItem(
             value: 'toggle_status',
@@ -2900,6 +2955,12 @@ class _PinnedActionCell extends StatelessWidget {
           break;
         case 'history':
           onViewHistory();
+          break;
+        case 'add_pregnancy':
+          onAddPregnancy?.call();
+          break;
+        case 'record_delivery':
+          onRecordDelivery?.call();
           break;
         case 'toggle_status':
           onToggleStatus();
@@ -3420,6 +3481,9 @@ class _CowActionHoverMenu extends StatefulWidget {
   final bool canDelete;
   final bool canTransferShed;
   final bool canViewShedTransferHistory;
+  final bool canAddMating;
+  final VoidCallback? onAddPregnancy;
+  final VoidCallback? onRecordDelivery;
 
   const _CowActionHoverMenu({
     required this.cow,
@@ -3434,6 +3498,9 @@ class _CowActionHoverMenu extends StatefulWidget {
     this.canDelete = true,
     this.canTransferShed = true,
     this.canViewShedTransferHistory = true,
+    this.canAddMating = false,
+    this.onAddPregnancy,
+    this.onRecordDelivery,
   });
 
   @override
@@ -3530,11 +3597,12 @@ class _CowActionHoverMenuState extends State<_CowActionHoverMenu> {
     final isDark = widget.isDark;
     final hasTransfer = cow.canTransferShed && widget.canTransferShed;
     final hasViewHistory = widget.canViewShedTransferHistory;
+    final canDirectRepro = widget.canAddMating && cow.isFemale && cow.isActive && !cow.isDead && !cow.isDeleted;
     final canToggleStatus = cow.canEdit && widget.canEdit;
     final canMarkDied = !cow.isDeleted && !cow.isDelete && cow.canEdit && widget.canEdit;
     final canDelete = !cow.isDeleted && !cow.isDelete && widget.canDelete;
 
-    if (!hasTransfer && !hasViewHistory && !canToggleStatus && !canMarkDied && !canDelete) {
+    if (!hasTransfer && !hasViewHistory && !canDirectRepro && !canToggleStatus && !canMarkDied && !canDelete) {
       return const SizedBox.shrink();
     }
 
@@ -3608,6 +3676,28 @@ class _CowActionHoverMenuState extends State<_CowActionHoverMenu> {
                                   widget.onViewHistory();
                                 },
                               ),
+                            if (canDirectRepro) ...[
+                              _CowRowHoverMenuItem(
+                                isDark: isDark,
+                                icon: PhosphorIconsRegular.heartStraight,
+                                iconColor: const Color(0xFF10B981),
+                                title: 'Add Pregnancy (Direct)',
+                                onTap: () {
+                                  _hideMenuImmediately();
+                                  widget.onAddPregnancy?.call();
+                                },
+                              ),
+                              _CowRowHoverMenuItem(
+                                isDark: isDark,
+                                icon: PhosphorIconsRegular.sparkle,
+                                iconColor: const Color(0xFF0D9488),
+                                title: 'Record Delivery (Direct)',
+                                onTap: () {
+                                  _hideMenuImmediately();
+                                  widget.onRecordDelivery?.call();
+                                },
+                              ),
+                            ],
                             if (canToggleStatus)
                               _CowRowHoverMenuItem(
                                 isDark: isDark,

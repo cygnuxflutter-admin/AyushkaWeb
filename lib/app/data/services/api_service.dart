@@ -10,6 +10,7 @@ import '../models/auth_tokens_model.dart';
 import '../models/breed_model.dart';
 import '../models/cow_model.dart';
 import '../models/cow_pregnant_report_model.dart';
+import '../models/cow_reproduction_report_models.dart';
 import '../models/department_model.dart';
 import '../models/department_summary_model.dart';
 import '../models/feed_item_model.dart';
@@ -1439,12 +1440,14 @@ class ApiService extends getx.GetxService {
     );
   }
 
-  /// Fetches cows for a specific gaushala with optional gender filtering.
-  /// GET /cows?gaushalaId=:id&gender=:gender
+  /// Fetches cows for a specific gaushala with optional gender, shed, milking, and pregnancy filtering.
+  /// GET /cows?gaushalaId=:id&gender=:gender&shedId=:shedId&isMilking=:isMilking&isPregnant=:isPregnant
   Future<CowListResponse> getCows({
     String? gaushalaId,
     String? gender,
     String? shedId,
+    String? isMilking,
+    String? isPregnant,
   }) async {
     final cleanGaushalaId = gaushalaId?.trim();
     if (cleanGaushalaId == null || cleanGaushalaId.isEmpty) {
@@ -1460,6 +1463,8 @@ class ApiService extends getx.GetxService {
     if (shedId != null && shedId.trim().isNotEmpty && shedId.trim().toLowerCase() != 'all') {
       queryParameters['shedId'] = shedId.trim();
     }
+    queryParameters['isMilking'] = _normalizeBooleanFilter(isMilking);
+    queryParameters['isPregnant'] = _normalizeBooleanFilter(isPregnant);
 
     final response = await _dio.get(
       '/cows',
@@ -1666,25 +1671,30 @@ class ApiService extends getx.GetxService {
     );
   }
 
-  /// Fetches the Cattle Type & Pregnant Report (Shed-wise Pregnant Cattle List).
+  String _normalizeBooleanFilter(String? value) {
+    final normalized = value?.trim().toLowerCase();
+    if (normalized == 'true' || normalized == 'false' || normalized == 'all') {
+      return normalized!;
+    }
+    return 'all';
+  }
+
+  /// Fetches the Cattle Pregnant Report (Shed-wise Pregnant Cattle List).
   /// GET /api/v1/cows/pregnant-report
   Future<CowPregnantReportModel> fetchCowPregnantReport({
     required String gaushalaId,
-    String? typeId,
-    String? type,
+    String? isMilking,
+    String? isPregnant,
     String? shedId,
     String? shedNumber,
     String? date,
   }) async {
-    final Map<String, dynamic> queryParameters = {};
+    final Map<String, dynamic> queryParameters = {
+      'isMilking': _normalizeBooleanFilter(isMilking),
+      'isPregnant': _normalizeBooleanFilter(isPregnant),
+    };
     if (gaushalaId.trim().isNotEmpty) {
       queryParameters['gaushalaId'] = gaushalaId.trim();
-    }
-    if (typeId != null && typeId.trim().isNotEmpty) {
-      queryParameters['typeId'] = typeId.trim();
-    }
-    if (type != null && type.trim().isNotEmpty) {
-      queryParameters['type'] = type.trim();
     }
     if (shedId != null && shedId.trim().isNotEmpty) {
       queryParameters['shedId'] = shedId.trim();
@@ -1698,7 +1708,7 @@ class ApiService extends getx.GetxService {
 
     final response = await _dio.get(
       '/cows/pregnant-report',
-      queryParameters: queryParameters.isNotEmpty ? queryParameters : null,
+      queryParameters: queryParameters,
     );
 
     if (response.statusCode == 200 && response.data != null) {
@@ -1716,26 +1726,185 @@ class ApiService extends getx.GetxService {
     return const CowPregnantReportModel();
   }
 
-  /// Exports the Cattle Type & Pregnant Report to Excel (.xlsx).
+  Map<String, dynamic> _buildCowReportQueryParams({
+    String? gaushalaId,
+    String? cowId,
+    String? shedId,
+    String? shedNumber,
+    String? isMilking,
+    String? isPregnant,
+    String? date,
+    String? startDate,
+    String? endDate,
+  }) {
+    final Map<String, dynamic> queryParameters = {
+      'isMilking': _normalizeBooleanFilter(isMilking),
+      'isPregnant': _normalizeBooleanFilter(isPregnant),
+    };
+    void putIfNotEmpty(String key, String? value) {
+      if (value != null && value.trim().isNotEmpty) {
+        queryParameters[key] = value.trim();
+      }
+    }
+
+    putIfNotEmpty('gaushalaId', gaushalaId);
+    putIfNotEmpty('cowId', cowId);
+    putIfNotEmpty('shedId', shedId);
+    putIfNotEmpty('shedNumber', shedNumber);
+    putIfNotEmpty('date', date);
+    putIfNotEmpty('startDate', startDate);
+    putIfNotEmpty('endDate', endDate);
+    return queryParameters;
+  }
+
+  /// Fetches the Female Cow Delivery Report.
+  /// GET /api/v1/cows/delivery-report
+  Future<DeliveryReportResponse> fetchCowDeliveryReport({
+    String? gaushalaId,
+    String? cowId,
+    String? shedId,
+    String? shedNumber,
+    String? isMilking,
+    String? isPregnant,
+    String? date,
+    String? startDate,
+    String? endDate,
+  }) async {
+    final queryParameters = _buildCowReportQueryParams(
+      gaushalaId: gaushalaId,
+      cowId: cowId,
+      shedId: shedId,
+      shedNumber: shedNumber,
+      isMilking: isMilking,
+      isPregnant: isPregnant,
+      date: date,
+      startDate: startDate,
+      endDate: endDate,
+    );
+
+    final response = await _dio.get(
+      '/cows/delivery-report',
+      queryParameters: queryParameters,
+    );
+
+    if (response.statusCode == 200 && response.data != null) {
+      final Map<String, dynamic> raw = response.data is Map<String, dynamic>
+          ? response.data as Map<String, dynamic>
+          : Map<String, dynamic>.from(response.data as Map);
+      final dynamic payload = raw['data'] ?? raw;
+      if (payload is Map) {
+        return DeliveryReportResponse.fromJson(
+          Map<String, dynamic>.from(payload),
+        );
+      }
+    }
+
+    return const DeliveryReportResponse();
+  }
+
+  /// Fetches the Female Cow Abortion Report.
+  /// GET /api/v1/cows/abortion-report
+  Future<AbortionReportResponse> fetchCowAbortionReport({
+    String? gaushalaId,
+    String? cowId,
+    String? shedId,
+    String? shedNumber,
+    String? isMilking,
+    String? isPregnant,
+    String? date,
+    String? startDate,
+    String? endDate,
+  }) async {
+    final queryParameters = _buildCowReportQueryParams(
+      gaushalaId: gaushalaId,
+      cowId: cowId,
+      shedId: shedId,
+      shedNumber: shedNumber,
+      isMilking: isMilking,
+      isPregnant: isPregnant,
+      date: date,
+      startDate: startDate,
+      endDate: endDate,
+    );
+
+    final response = await _dio.get(
+      '/cows/abortion-report',
+      queryParameters: queryParameters,
+    );
+
+    if (response.statusCode == 200 && response.data != null) {
+      final Map<String, dynamic> raw = response.data is Map<String, dynamic>
+          ? response.data as Map<String, dynamic>
+          : Map<String, dynamic>.from(response.data as Map);
+      final dynamic payload = raw['data'] ?? raw;
+      if (payload is Map) {
+        return AbortionReportResponse.fromJson(
+          Map<String, dynamic>.from(payload),
+        );
+      }
+    }
+
+    return const AbortionReportResponse();
+  }
+
+  /// Fetches the Combined Female Cow Reproduction Report.
+  /// GET /api/v1/cows/reproduction-report
+  Future<ReproductionReportResponse> fetchCowReproductionReport({
+    String? gaushalaId,
+    String? cowId,
+    String? shedId,
+    String? shedNumber,
+    String? isMilking,
+    String? isPregnant,
+    String? date,
+  }) async {
+    final queryParameters = _buildCowReportQueryParams(
+      gaushalaId: gaushalaId,
+      cowId: cowId,
+      shedId: shedId,
+      shedNumber: shedNumber,
+      isMilking: isMilking,
+      isPregnant: isPregnant,
+      date: date,
+    );
+
+    final response = await _dio.get(
+      '/cows/reproduction-report',
+      queryParameters: queryParameters,
+    );
+
+    if (response.statusCode == 200 && response.data != null) {
+      final Map<String, dynamic> raw = response.data is Map<String, dynamic>
+          ? response.data as Map<String, dynamic>
+          : Map<String, dynamic>.from(response.data as Map);
+      final dynamic payload = raw['data'] ?? raw;
+      if (payload is Map) {
+        return ReproductionReportResponse.fromJson(
+          Map<String, dynamic>.from(payload),
+        );
+      }
+    }
+
+    return const ReproductionReportResponse();
+  }
+
+  /// Exports the Cattle Pregnant Report to Excel (.xlsx).
   /// GET /api/v1/cows/pregnant-report/export-excel
   Future<ExcelExportResult> exportCowPregnantReportExcel({
     required String gaushalaId,
-    String? typeId,
-    String? type,
+    String? isMilking,
+    String? isPregnant,
     String? shedId,
     String? shedNumber,
     String? date,
     ProgressCallback? onReceiveProgress,
   }) async {
-    final Map<String, dynamic> queryParameters = {};
+    final Map<String, dynamic> queryParameters = {
+      'isMilking': _normalizeBooleanFilter(isMilking),
+      'isPregnant': _normalizeBooleanFilter(isPregnant),
+    };
     if (gaushalaId.trim().isNotEmpty) {
       queryParameters['gaushalaId'] = gaushalaId.trim();
-    }
-    if (typeId != null && typeId.trim().isNotEmpty) {
-      queryParameters['typeId'] = typeId.trim();
-    }
-    if (type != null && type.trim().isNotEmpty) {
-      queryParameters['type'] = type.trim();
     }
     if (shedId != null && shedId.trim().isNotEmpty) {
       queryParameters['shedId'] = shedId.trim();
@@ -1749,7 +1918,7 @@ class ApiService extends getx.GetxService {
 
     final response = await _dio.get<List<int>>(
       '/cows/pregnant-report/export-excel',
-      queryParameters: queryParameters.isNotEmpty ? queryParameters : null,
+      queryParameters: queryParameters,
       options: Options(
         responseType: ResponseType.bytes,
       ),
@@ -4693,6 +4862,40 @@ class ApiService extends getx.GetxService {
     );
   }
 
+  /// Record Abortion: POST /matings/:id/abortion
+  Future<CowMatingModel> recordAbortion(
+    String id, {
+    String? abortionDate,
+    String? abortionReason,
+    String? remarks,
+  }) async {
+    final cleanId = id.trim();
+    final body = <String, dynamic>{
+      if (abortionDate != null && abortionDate.trim().isNotEmpty)
+        'abortionDate': abortionDate.trim(),
+      if (abortionReason != null && abortionReason.trim().isNotEmpty)
+        'abortionReason': abortionReason.trim(),
+      if (remarks != null && remarks.trim().isNotEmpty)
+        'remarks': remarks.trim(),
+    };
+
+    final response = await _dio.post('/matings/$cleanId/abortion', data: body);
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      if (response.data != null && response.data is Map) {
+        final resData = response.data as Map;
+        final itemData = (resData['data'] is Map) ? resData['data'] : resData;
+        return CowMatingModel.fromJson(Map<String, dynamic>.from(itemData as Map));
+      }
+    }
+
+    throw DioException(
+      requestOptions: response.requestOptions,
+      response: response,
+      message: response.data?['message']?.toString() ?? 'Failed to record abortion.',
+    );
+  }
+
   /// Update Mating Record: POST /matings/:id/update
   Future<CowMatingModel> updateMating(String id, Map<String, dynamic> data) async {
     final cleanId = id.trim();
@@ -4735,6 +4938,78 @@ class ApiService extends getx.GetxService {
       }
       rethrow;
     }
+  }
+
+  /// Direct Pregnancy Entry (without Heat/Mating): POST /matings/direct-pregnancy
+  Future<CowMatingModel> recordDirectPregnancy({
+    String? gaushalaId,
+    required String cowId,
+    String? pregnancyDate,
+    int? pregnancyMonths,
+    String? expectedCalvingDate,
+    String? pdPerformedBy,
+    String? remarks,
+  }) async {
+    final body = <String, dynamic>{
+      if (gaushalaId != null && gaushalaId.trim().isNotEmpty) 'gaushalaId': gaushalaId.trim(),
+      'cowId': cowId.trim(),
+      if (pregnancyDate != null && pregnancyDate.trim().isNotEmpty)
+        'pregnancyDate': pregnancyDate.trim(),
+      'pregnancyMonths': ?pregnancyMonths,
+      if (expectedCalvingDate != null && expectedCalvingDate.trim().isNotEmpty)
+        'expectedCalvingDate': expectedCalvingDate.trim(),
+      if (pdPerformedBy != null && pdPerformedBy.trim().isNotEmpty)
+        'pdPerformedBy': pdPerformedBy.trim(),
+      if (remarks != null && remarks.trim().isNotEmpty) 'remarks': remarks.trim(),
+    };
+
+    final response = await _dio.post('/matings/direct-pregnancy', data: body);
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      if (response.data != null && response.data is Map) {
+        final resData = response.data as Map;
+        final itemData = (resData['data'] is Map) ? resData['data'] : resData;
+        return CowMatingModel.fromJson(Map<String, dynamic>.from(itemData as Map));
+      }
+    }
+
+    throw DioException(
+      requestOptions: response.requestOptions,
+      response: response,
+      message: response.data?['message']?.toString() ?? 'Failed to record direct pregnancy.',
+    );
+  }
+
+  /// Direct Delivery / Calving Entry (without Heat/Mating): POST /matings/direct-calving
+  Future<CowMatingModel> recordDirectCalving({
+    String? gaushalaId,
+    required String cowId,
+    String? actualCalvingDate,
+    String? remarks,
+  }) async {
+    final body = <String, dynamic>{
+      if (gaushalaId != null && gaushalaId.trim().isNotEmpty) 'gaushalaId': gaushalaId.trim(),
+      'cowId': cowId.trim(),
+      if (actualCalvingDate != null && actualCalvingDate.trim().isNotEmpty)
+        'actualCalvingDate': actualCalvingDate.trim(),
+      if (remarks != null && remarks.trim().isNotEmpty) 'remarks': remarks.trim(),
+    };
+
+    final response = await _dio.post('/matings/direct-calving', data: body);
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      if (response.data != null && response.data is Map) {
+        final resData = response.data as Map;
+        final itemData = (resData['data'] is Map) ? resData['data'] : resData;
+        return CowMatingModel.fromJson(Map<String, dynamic>.from(itemData as Map));
+      }
+    }
+
+    throw DioException(
+      requestOptions: response.requestOptions,
+      response: response,
+      message: response.data?['message']?.toString() ?? 'Failed to record direct delivery / calving.',
+    );
   }
 }
 

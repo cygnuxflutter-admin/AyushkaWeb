@@ -23,6 +23,8 @@ import '../../core/values/permission_constants.dart';
 import '../../data/services/permission_service.dart';
 import '../../routes/app_routes.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+import '../mating/dialogs/direct_calving_dialog.dart';
+import '../mating/dialogs/direct_pregnancy_dialog.dart';
 import 'models/cow_table_column.dart';
 import 'widgets/excel_export_preview_dialog.dart';
 import 'widgets/excel_import_dialog.dart';
@@ -121,6 +123,26 @@ class CowController extends GetxController {
       (_permissionService?.canView(PermissionModules.shed, PermissionSubModules.shedTransfer) ?? false) ||
       (currentUser.value?.isAdmin ?? false);
 
+  bool get canAddMating =>
+      _permissionService?.canAdd(PermissionModules.cowMating, PermissionSubModules.matingList) ??
+      (currentUser.value?.isAdmin ?? true);
+
+  Future<void> openDirectPregnancyDialog(BuildContext context, {CowModel? cow}) async {
+    await DirectPregnancyDialog.show(
+      context,
+      preselectedCow: cow,
+      onSaved: () => refreshCows(),
+    );
+  }
+
+  Future<void> openDirectCalvingDialog(BuildContext context, {CowModel? cow}) async {
+    await DirectCalvingDialog.show(
+      context,
+      preselectedCow: cow,
+      onSaved: () => refreshCows(),
+    );
+  }
+
   // In-memory cache for fast transitions
   static final List<CowModel> _cachedCows = [];
   static CowCounts _cachedCounts = const CowCounts();
@@ -193,11 +215,10 @@ class CowController extends GetxController {
 
   // Extended filter dropdowns matching Cattle Registry View
   final RxString selectedStatusFilter = 'all'.obs; // 'all' | 'active' | 'inactive' | 'died' | 'deleted'
-  final RxString selectedTypeFilter = 'all'.obs;
   final RxString selectedBreedFilter = 'all'.obs;
   final RxString selectedShedFilter = 'all'.obs;
-  final RxString selectedMilkingFilter = 'all'.obs; // 'all' | 'milking' | 'dry'
-  final RxString selectedPregnancyFilter = 'all'.obs; // 'all' | 'pregnant' | 'open'
+  final RxString selectedMilkingFilter = 'all'.obs; // 'all' | 'true' | 'false'
+  final RxString selectedPregnancyFilter = 'all'.obs; // 'all' | 'true' | 'false'
 
   // Visible table columns (24 columns)
   final RxSet<CowTableColumn> visibleTableColumns = <CowTableColumn>{...CowTableColumn.values}.obs;
@@ -233,16 +254,6 @@ class CowController extends GetxController {
     final set = cows
         .map((c) => c.breed?.breedName.trim() ?? '')
         .where((b) => b.isNotEmpty)
-        .toSet()
-        .toList();
-    set.sort();
-    return set;
-  }
-
-  List<String> get availableTypes {
-    final set = cows
-        .map((c) => c.cowType?.typeName.trim() ?? '')
-        .where((t) => t.isNotEmpty)
         .toSet()
         .toList();
     set.sort();
@@ -584,17 +595,21 @@ class CowController extends GetxController {
       final response = await _apiService.getCows(
         gaushalaId: gId.trim(),
         gender: null, // Fetch full gaushala dataset for smooth instantaneous gender filtering
+        isMilking: selectedMilkingFilter.value,
+        isPregnant: selectedPregnancyFilter.value,
       );
 
       cows.assignAll(response.allCows);
       counts.value = response.counts;
 
-      // Update cache
-      _cachedCows
-        ..clear()
-        ..addAll(response.allCows);
-      _cachedCounts = response.counts;
-      _cachedGaushalaId = gId;
+      // Update cache only when milking/pregnancy API filters are not active
+      if (selectedMilkingFilter.value == 'all' && selectedPregnancyFilter.value == 'all') {
+        _cachedCows
+          ..clear()
+          ..addAll(response.allCows);
+        _cachedCounts = response.counts;
+        _cachedGaushalaId = gId;
+      }
 
       if (isManualRefresh) {
         CustomSnackbar.showSuccess(
@@ -806,8 +821,17 @@ class CowController extends GetxController {
     }
   }
 
-  /// Opens file picker for Excel file (.xlsx, .xls) and displays animated import dialog
+  /// Opens the import guide dialog showing supported columns (including optional
+  /// pregnancy & delivery columns) before launching the Excel file picker.
   Future<void> pickAndUploadExcel(BuildContext context) async {
+    await ExcelImportGuideDialog.show(
+      context: context,
+      controller: this,
+      onSelectFile: () => _launchExcelFilePicker(context),
+    );
+  }
+
+  Future<void> _launchExcelFilePicker(BuildContext context) async {
     try {
       final file = await FilePicker.pickFile(
         type: FileType.custom,
@@ -959,6 +983,24 @@ class CowController extends GetxController {
     currentPage.value = 1;
   }
 
+  /// Change Milking status filter ('all', 'true', 'false') and query backend
+  void setMilkingFilter(String value) {
+    if (selectedMilkingFilter.value == value) return;
+    selectedMilkingFilter.value = value;
+    currentPage.value = 1;
+    mobileLimit.value = 20;
+    fetchCows(gaushalaId: selectedGaushalaId.value, showLoading: false);
+  }
+
+  /// Change Pregnancy status filter ('all', 'true', 'false') and query backend
+  void setPregnancyFilter(String value) {
+    if (selectedPregnancyFilter.value == value) return;
+    selectedPregnancyFilter.value = value;
+    currentPage.value = 1;
+    mobileLimit.value = 20;
+    fetchCows(gaushalaId: selectedGaushalaId.value, showLoading: false);
+  }
+
   /// Clear text search input and query
   void clearSearch() {
     searchController.clear();
@@ -975,12 +1017,15 @@ class CowController extends GetxController {
     if (selectedQuickStatusFilter.value != 'all') {
       selectedQuickStatusFilter.value = 'all';
     }
+    final bool hadBackendFilter = selectedMilkingFilter.value != 'all' || selectedPregnancyFilter.value != 'all';
     selectedStatusFilter.value = 'all';
-    selectedTypeFilter.value = 'all';
     selectedBreedFilter.value = 'all';
     selectedShedFilter.value = 'all';
     selectedMilkingFilter.value = 'all';
     selectedPregnancyFilter.value = 'all';
+    if (hadBackendFilter) {
+      fetchCows(gaushalaId: selectedGaushalaId.value, showLoading: false);
+    }
     activeTableSortColumn.value = null;
     resetSort();
     currentPage.value = 1;
@@ -1004,7 +1049,6 @@ class CowController extends GetxController {
     final quickFilter = selectedQuickStatusFilter.value;
 
     final statusFilter = selectedStatusFilter.value;
-    final typeFilter = selectedTypeFilter.value;
     final breedFilter = selectedBreedFilter.value;
     final shedFilter = selectedShedFilter.value;
     final milkingFilter = selectedMilkingFilter.value;
@@ -1028,11 +1072,6 @@ class CowController extends GetxController {
         if (statusFilter == 'deleted' && !isCowDeleted) return false;
       }
 
-      // Type dropdown filter
-      if (typeFilter != 'all' && (c.cowType?.typeName.trim().toLowerCase() != typeFilter.trim().toLowerCase())) {
-        return false;
-      }
-
       // Breed dropdown filter
       if (breedFilter != 'all' && (c.breed?.breedName.trim().toLowerCase() != breedFilter.trim().toLowerCase())) {
         return false;
@@ -1044,12 +1083,18 @@ class CowController extends GetxController {
       }
 
       // Milking dropdown filter
-      if (milkingFilter != 'all' && (c.columnMilking.trim().toLowerCase() != milkingFilter.trim().toLowerCase())) {
+      if (milkingFilter == 'true' && !c.isMilking) {
+        return false;
+      }
+      if (milkingFilter == 'false' && c.isMilking) {
         return false;
       }
 
       // Pregnancy dropdown filter
-      if (pregnancyFilter != 'all' && (c.columnPregnant.trim().toLowerCase() != pregnancyFilter.trim().toLowerCase())) {
+      if (pregnancyFilter == 'true' && !c.isPregnant) {
+        return false;
+      }
+      if (pregnancyFilter == 'false' && c.isPregnant) {
         return false;
       }
 

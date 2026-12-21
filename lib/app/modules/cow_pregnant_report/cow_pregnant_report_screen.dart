@@ -10,7 +10,6 @@ import '../../core/widgets/global_gaushala_selector.dart';
 import '../../core/widgets/header_user_profile_badge.dart';
 import '../../data/models/cow_pregnant_report_model.dart';
 import '../../data/models/shed_model.dart';
-import '../../data/models/type_model.dart';
 import '../dashboard/widgets/mobile_drawer.dart';
 import '../dashboard/widgets/web_sidebar.dart';
 import '../notification/widgets/notification_bell_widget.dart';
@@ -382,40 +381,87 @@ class CowPregnantReportScreen extends GetView<CowPregnantReportController> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Row 1: Cow Type Filter Chips
+          // Row 1: Milking Status & Pregnant Status Filter Chips
           Obx(() {
-            final List<TypeModel> types = controller.availableTypes;
-            final String? activeTypeId = controller.selectedTypeId.value;
+            final String activeMilking = controller.selectedIsMilking.value;
+            final String activePregnant = controller.selectedIsPregnant.value;
 
             return Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 16,
+              runSpacing: 10,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(
-                  'Cow Type:',
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: isDark
-                        ? AppColors.textMutedDark
-                        : AppColors.textSecondaryLight,
-                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Milking Status:',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? AppColors.textMutedDark
+                            : AppColors.textSecondaryLight,
+                      ),
+                    ),
+                    _buildFilterChip(
+                      label: 'All',
+                      isSelected: activeMilking == 'all',
+                      onTap: () => controller.setIsMilking('all'),
+                      isDark: isDark,
+                    ),
+                    _buildFilterChip(
+                      label: 'Milking',
+                      isSelected: activeMilking == 'true',
+                      onTap: () => controller.setIsMilking('true'),
+                      isDark: isDark,
+                    ),
+                    _buildFilterChip(
+                      label: 'Non-Milking',
+                      isSelected: activeMilking == 'false',
+                      onTap: () => controller.setIsMilking('false'),
+                      isDark: isDark,
+                    ),
+                  ],
                 ),
-                _buildTypeChip(
-                  label: 'All Types',
-                  isSelected: activeTypeId == null,
-                  onTap: () => controller.setTypeId(null),
-                  isDark: isDark,
-                ),
-                ...types.map(
-                  (t) => _buildTypeChip(
-                    label: t.typeName,
-                    isSelected: activeTypeId == t.id,
-                    onTap: () => controller.setTypeId(t.id),
-                    isDark: isDark,
-                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Pregnant Status:',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? AppColors.textMutedDark
+                            : AppColors.textSecondaryLight,
+                      ),
+                    ),
+                    _buildFilterChip(
+                      label: 'All',
+                      isSelected: activePregnant == 'all',
+                      onTap: () => controller.setIsPregnant('all'),
+                      isDark: isDark,
+                    ),
+                    _buildFilterChip(
+                      label: 'Pregnant',
+                      isSelected: activePregnant == 'true',
+                      onTap: () => controller.setIsPregnant('true'),
+                      isDark: isDark,
+                    ),
+                    _buildFilterChip(
+                      label: 'Non-Pregnant',
+                      isSelected: activePregnant == 'false',
+                      onTap: () => controller.setIsPregnant('false'),
+                      isDark: isDark,
+                    ),
+                  ],
                 ),
               ],
             );
@@ -520,7 +566,7 @@ class CowPregnantReportScreen extends GetView<CowPregnantReportController> {
     );
   }
 
-  Widget _buildTypeChip({
+  Widget _buildFilterChip({
     required String label,
     required bool isSelected,
     required VoidCallback onTap,

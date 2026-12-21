@@ -39,12 +39,14 @@ class CowPregnantReportPdfExporter {
   /// Generates and downloads the PDF report for the provided [report].
   static Future<void> exportToPdf({
     required CowPregnantReportModel report,
-    String? selectedTypeName,
+    String? selectedIsMilking,
+    String? selectedIsPregnant,
     String? selectedShedLabel,
   }) async {
     final Uint8List bytes = await generatePdfBytes(
       report: report,
-      selectedTypeName: selectedTypeName,
+      selectedIsMilking: selectedIsMilking,
+      selectedIsPregnant: selectedIsPregnant,
       selectedShedLabel: selectedShedLabel,
     );
 
@@ -66,16 +68,18 @@ class CowPregnantReportPdfExporter {
   /// Generates A4 Portrait PDF bytes with 70 records per page (35 left + 35 right).
   static Future<Uint8List> generatePdfBytes({
     required CowPregnantReportModel report,
-    String? selectedTypeName,
+    String? selectedIsMilking,
+    String? selectedIsPregnant,
     String? selectedShedLabel,
   }) async {
-    final String typeLabel = _resolveTypeLabel(
-      selectedTypeName ?? report.filters?.type?.typeName,
+    final String filterLabel = _resolveFilterLabel(
+      isMilking: selectedIsMilking ?? report.filters?.isMilking,
+      isPregnant: selectedIsPregnant ?? report.filters?.isPregnant,
     );
     final String downloadDateLabel = formatDownloadDate(DateTime.now());
 
     final pw.Document pdf = pw.Document(
-      title: '$typeLabel - Pregnant Cattle Report',
+      title: '$filterLabel - Pregnant Cattle Report',
       author: 'Ayushka Dairy & Livestock Management',
     );
 
@@ -96,7 +100,7 @@ class CowPregnantReportPdfExporter {
         fallbackGaushala: report.gaushalaName,
         selectedShedLabel: selectedShedLabel,
       );
-      final String sectionTitle = '$typeLabel - $locationLabel';
+      final String sectionTitle = '$filterLabel - $locationLabel';
       final List<CowPregnantReportRow> groupRows = group.rows;
 
       final int pageCount = groupRows.isEmpty
@@ -309,22 +313,25 @@ class CowPregnantReportPdfExporter {
     );
   }
 
-  static String _resolveTypeLabel(String? rawType) {
-    final String clean = rawType?.trim() ?? '';
-    if (clean.isEmpty) return 'All Types';
-
-    final String normalized = clean
-        .replaceAll('&', '+')
-        .replaceAll(RegExp(r'\bpregnent\b', caseSensitive: false), 'Pregnant')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-
-    return normalized
-        .split(' ')
-        .map((word) => word.isEmpty
-            ? ''
-            : '${word[0].toUpperCase()}${word.substring(1)}')
-        .join(' ');
+  static String _resolveFilterLabel({
+    String? isMilking,
+    String? isPregnant,
+  }) {
+    final List<String> parts = [];
+    final m = isMilking?.trim().toLowerCase();
+    final p = isPregnant?.trim().toLowerCase();
+    if (m == 'true') {
+      parts.add('Milking');
+    } else if (m == 'false') {
+      parts.add('Non-Milking');
+    }
+    if (p == 'true') {
+      parts.add('Pregnant');
+    } else if (p == 'false') {
+      parts.add('Non-Pregnant');
+    }
+    if (parts.isEmpty) return 'All Cattle';
+    return parts.join(' + ');
   }
 
   static String _resolveLocationLabel({

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../core/values/permission_constants.dart';
@@ -111,7 +112,9 @@ class MatingController extends GetxController {
   /// Calculate mating attempts for a specific cow since her last successful calving
   int getMatingAttemptsForCow(String cowId) {
     final cowMatings = matings.where((m) => m.cowId == cowId).toList()
-      ..sort((a, b) => (b.matingDate ?? DateTime(2000)).compareTo(a.matingDate ?? DateTime(2000)));
+      ..sort((a, b) =>
+          (b.effectivePregnancyDate ?? b.actualCalvingDate ?? b.createdAt ?? DateTime(2000))
+              .compareTo(a.effectivePregnancyDate ?? a.actualCalvingDate ?? a.createdAt ?? DateTime(2000)));
     int count = 0;
     for (final m in cowMatings) {
       if (m.status == MatingStatus.calved) break;
@@ -123,7 +126,9 @@ class MatingController extends GetxController {
   /// Get the most recent mating record for a specific cow
   CowMatingModel? getLastMatingForCow(String cowId) {
     final cowMatings = matings.where((m) => m.cowId == cowId).toList()
-      ..sort((a, b) => (b.matingDate ?? DateTime(2000)).compareTo(a.matingDate ?? DateTime(2000)));
+      ..sort((a, b) =>
+          (b.effectivePregnancyDate ?? b.actualCalvingDate ?? b.createdAt ?? DateTime(2000))
+              .compareTo(a.effectivePregnancyDate ?? a.actualCalvingDate ?? a.createdAt ?? DateTime(2000)));
     return cowMatings.isNotEmpty ? cowMatings.first : null;
   }
 
@@ -154,10 +159,11 @@ class MatingController extends GetxController {
       }
 
       // 4. Date Range Filter
-      if (start != null && m.matingDate != null && m.matingDate!.isBefore(start)) {
+      final recordDate = m.effectivePregnancyDate ?? m.actualCalvingDate;
+      if (start != null && recordDate != null && recordDate.isBefore(start)) {
         return false;
       }
-      if (end != null && m.matingDate != null && m.matingDate!.isAfter(end.add(const Duration(days: 1)))) {
+      if (end != null && recordDate != null && recordDate.isAfter(end.add(const Duration(days: 1)))) {
         return false;
       }
 
@@ -556,6 +562,119 @@ class MatingController extends GetxController {
       CustomSnackbar.showError(
         title: 'Error',
         message: 'Failed to record calving: $e',
+      );
+      return false;
+    } finally {
+      isActionLoading.value = false;
+    }
+  }
+
+  Future<bool> recordAbortion(
+    String id, {
+    String? abortionDate,
+    String? abortionReason,
+    String? remarks,
+  }) async {
+    try {
+      isActionLoading.value = true;
+      final updated = await _matingProvider.recordAbortion(
+        id,
+        abortionDate: abortionDate,
+        abortionReason: abortionReason,
+        remarks: remarks,
+      );
+      CustomSnackbar.showSuccess(
+        title: 'Success',
+        message: 'Abortion record saved for ${updated.cowTagId}.',
+      );
+      await fetchAllData();
+      return true;
+    } catch (e) {
+      CustomSnackbar.showError(
+        title: 'Error',
+        message: 'Failed to record abortion: $e',
+      );
+      return false;
+    } finally {
+      isActionLoading.value = false;
+    }
+  }
+
+  String _extractErrorMessage(dynamic e, String fallback) {
+    if (e is DioException) {
+      final data = e.response?.data;
+      if (data is Map && data['message'] != null) {
+        return data['message'].toString();
+      }
+      if (e.message != null && e.message!.isNotEmpty) {
+        return e.message!;
+      }
+    }
+    final str = e.toString().replaceFirst('Exception: ', '');
+    return str.isNotEmpty ? str : fallback;
+  }
+
+  Future<bool> recordDirectPregnancy({
+    String? gaushalaId,
+    required String cowId,
+    String? pregnancyDate,
+    int? pregnancyMonths,
+    String? expectedCalvingDate,
+    String? pdPerformedBy,
+    String? remarks,
+  }) async {
+    try {
+      isActionLoading.value = true;
+      final created = await _matingProvider.recordDirectPregnancy(
+        gaushalaId: gaushalaId ?? (currentGaushalaId.isNotEmpty ? currentGaushalaId : null),
+        cowId: cowId,
+        pregnancyDate: pregnancyDate,
+        pregnancyMonths: pregnancyMonths,
+        expectedCalvingDate: expectedCalvingDate,
+        pdPerformedBy: pdPerformedBy,
+        remarks: remarks,
+      );
+      CustomSnackbar.showSuccess(
+        title: 'Success',
+        message: 'Pregnancy recorded for ${created.cowTagId}',
+      );
+      await fetchAllData();
+      return true;
+    } catch (e) {
+      CustomSnackbar.showError(
+        title: 'Error',
+        message: _extractErrorMessage(e, 'Failed to record direct pregnancy'),
+      );
+      return false;
+    } finally {
+      isActionLoading.value = false;
+    }
+  }
+
+  Future<bool> recordDirectCalving({
+    String? gaushalaId,
+    required String cowId,
+    String? actualCalvingDate,
+    String? remarks,
+  }) async {
+    try {
+      isActionLoading.value = true;
+      final created = await _matingProvider.recordDirectCalving(
+        gaushalaId: gaushalaId ?? (currentGaushalaId.isNotEmpty ? currentGaushalaId : null),
+        cowId: cowId,
+        actualCalvingDate: actualCalvingDate,
+        remarks: remarks,
+      );
+      CustomSnackbar.showSuccess(
+        title: 'Success',
+        message: 'Delivery / calving recorded for ${created.cowTagId}',
+      );
+      await fetchAllData();
+      return true;
+    } catch (e) {
+      CustomSnackbar.showError(
+        title: 'Error',
+        message: _extractErrorMessage(e, 'Failed to record delivery / calving'),
       );
       return false;
     } finally {

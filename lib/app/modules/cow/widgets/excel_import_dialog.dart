@@ -660,3 +660,234 @@ class _ExcelImportDialogState extends State<ExcelImportDialog> with SingleTicker
     );
   }
 }
+
+/// Pre-upload instructions dialog for Cattle Excel Import, documenting the
+/// optional breeding, pregnancy, and delivery columns supported by the template.
+class ExcelImportGuideDialog extends StatelessWidget {
+  final CowController controller;
+  final VoidCallback onSelectFile;
+
+  const ExcelImportGuideDialog({
+    super.key,
+    required this.controller,
+    required this.onSelectFile,
+  });
+
+  static Future<void> show({
+    required BuildContext context,
+    required CowController controller,
+    required VoidCallback onSelectFile,
+  }) {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => ExcelImportGuideDialog(
+        controller: controller,
+        onSelectFile: onSelectFile,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final screenWidth = MediaQuery.of(context).size.width;
+    final dialogWidth = (screenWidth - 32).clamp(280.0, 560.0);
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: Container(
+        width: dialogWidth,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.cardDark : AppColors.cardLight,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isDark ? AppColors.borderDark : AppColors.borderLight,
+            width: 1.2,
+          ),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      PhosphorIconsRegular.fileXls,
+                      color: AppColors.primary,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Import Cattle from Excel',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Destination: ${controller.activeGaushalaName}',
+                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0D9488).withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFF0D9488).withValues(alpha: 0.25)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(PhosphorIconsRegular.sparkle, size: 16, color: Color(0xFF0D9488)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Optional Pregnancy & Delivery Columns Supported',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: isDark ? Colors.teal.shade200 : const Color(0xFF0F766E),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'You can include pregnancy and delivery dates directly in the Excel upload without needing separate heat or mating sheets:',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _buildColumnHint(
+                      isDark,
+                      'breedingStatus',
+                      'OPEN, IN_HEAT, MATED, PREGNANT, CALVED, or DRY',
+                    ),
+                    _buildColumnHint(
+                      isDark,
+                      'pregnancyDate',
+                      'YYYY-MM-DD (optional)',
+                    ),
+                    _buildColumnHint(
+                      isDark,
+                      'expectedCalvingDate',
+                      'YYYY-MM-DD (optional; auto-calculated if omitted)',
+                    ),
+                    _buildColumnHint(
+                      isDark,
+                      'actualCalvingDate',
+                      'YYYY-MM-DD (optional, for delivered/calved cows)',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: CustomButton(
+                      text: 'Download Template',
+                      icon: PhosphorIconsRegular.fileArrowDown,
+                      variant: ButtonVariant.outlined,
+                      height: 42,
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        controller.downloadTemplate();
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: CustomButton(
+                      text: 'Choose Excel File',
+                      icon: PhosphorIconsRegular.fileArrowUp,
+                      height: 42,
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        onSelectFile();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildColumnHint(bool isDark, String colName, String desc) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: isDark ? Colors.black26 : Colors.white,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(
+                color: isDark ? AppColors.borderDark : AppColors.borderLight,
+              ),
+            ),
+            child: Text(
+              colName,
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              desc,
+              style: TextStyle(
+                fontSize: 11.5,
+                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -12,6 +12,8 @@ import '../modules/cow/cow_details_screen.dart';
 import '../modules/cow/cow_screen.dart';
 import '../modules/cow_pregnant_report/cow_pregnant_report_binding.dart';
 import '../modules/cow_pregnant_report/cow_pregnant_report_screen.dart';
+import '../modules/cow_reproduction_report/cow_reproduction_report_binding.dart';
+import '../modules/cow_reproduction_report/cow_reproduction_report_screen.dart';
 import '../modules/dashboard/dashboard_binding.dart';
 import '../modules/dashboard/dashboard_screen.dart';
 import '../modules/gaushala/gaushala_binding.dart';
@@ -194,6 +196,14 @@ class AppPages {
       page: () => const CowPregnantReportScreen(),
       binding: CowPregnantReportBinding(),
       middlewares: [RoutePermissionRegistry.forRoute(AppRoutes.cowPregnantReport)],
+      transition: kIsWeb ? Transition.noTransition : Transition.cupertino,
+      transitionDuration: kIsWeb ? Duration.zero : const Duration(milliseconds: 250),
+    ),
+    GetPage(
+      name: AppRoutes.cowReproductionReport,
+      page: () => const CowReproductionReportScreen(),
+      binding: CowReproductionReportBinding(),
+      middlewares: [RoutePermissionRegistry.forRoute(AppRoutes.cowReproductionReport)],
       transition: kIsWeb ? Transition.noTransition : Transition.cupertino,
       transitionDuration: kIsWeb ? Duration.zero : const Duration(milliseconds: 250),
     ),

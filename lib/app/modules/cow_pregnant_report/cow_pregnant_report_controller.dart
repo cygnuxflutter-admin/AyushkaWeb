@@ -5,7 +5,6 @@ import '../../core/widgets/custom_snackbar.dart';
 import 'cow_pregnant_report_pdf_exporter.dart';
 import '../../data/models/cow_pregnant_report_model.dart';
 import '../../data/models/shed_model.dart';
-import '../../data/models/type_model.dart';
 import '../../data/models/user_model.dart';
 import '../../data/services/api_service.dart';
 import '../../data/services/gaushala_session_service.dart';
@@ -33,7 +32,8 @@ class CowPregnantReportController extends GetxController {
   // ---------------------------------------------------------------------------
   // FILTER STATE
   // ---------------------------------------------------------------------------
-  final RxnString selectedTypeId = RxnString();
+  final RxString selectedIsMilking = 'all'.obs; // 'all' | 'true' | 'false'
+  final RxString selectedIsPregnant = 'all'.obs; // 'all' | 'true' | 'false'
   final RxnString selectedShedNumber = RxnString();
   final Rx<DateTime> selectedDate = DateTime.now().obs;
 
@@ -47,9 +47,8 @@ class CowPregnantReportController extends GetxController {
       DateFormat('dd-MM-yyyy').format(selectedDate.value);
 
   // ---------------------------------------------------------------------------
-  // MASTER LISTS (TYPES & SHEDS)
+  // MASTER LISTS (SHEDS)
   // ---------------------------------------------------------------------------
-  final RxList<TypeModel> availableTypes = <TypeModel>[].obs;
   final RxList<ShedModel> availableSheds = <ShedModel>[].obs;
   final RxBool isLoadingFilters = false.obs;
 
@@ -87,7 +86,8 @@ class CowPregnantReportController extends GetxController {
     loadFiltersAndReport();
 
     _gaushalaWorker = ever(_gaushalaService.selectedGaushala, (_) {
-      selectedTypeId.value = null;
+      selectedIsMilking.value = 'all';
+      selectedIsPregnant.value = 'all';
       selectedShedNumber.value = null;
       loadFiltersAndReport();
     });
@@ -104,29 +104,9 @@ class CowPregnantReportController extends GetxController {
   // ---------------------------------------------------------------------------
   Future<void> loadFiltersAndReport() async {
     await Future.wait([
-      fetchTypes(),
       fetchSheds(),
       fetchReport(),
     ]);
-  }
-
-  Future<void> fetchTypes() async {
-    if (currentGaushalaId.isEmpty) {
-      availableTypes.clear();
-      return;
-    }
-    isLoadingFilters.value = true;
-    try {
-      final list = await _apiService.getTypes(
-        gaushalaId: currentGaushalaId,
-        gender: 'female',
-      );
-      availableTypes.assignAll(list);
-    } catch (_) {
-      availableTypes.clear();
-    } finally {
-      isLoadingFilters.value = false;
-    }
   }
 
   Future<void> fetchSheds() async {
@@ -158,7 +138,8 @@ class CowPregnantReportController extends GetxController {
     try {
       final res = await _apiService.fetchCowPregnantReport(
         gaushalaId: currentGaushalaId,
-        typeId: selectedTypeId.value,
+        isMilking: selectedIsMilking.value,
+        isPregnant: selectedIsPregnant.value,
         shedNumber: selectedShedNumber.value,
         date: selectedDateFormatted,
       );
@@ -175,11 +156,25 @@ class CowPregnantReportController extends GetxController {
   // ---------------------------------------------------------------------------
   // FILTER ACTIONS (AUTO-RELOAD REPORT)
   // ---------------------------------------------------------------------------
-  void setTypeId(String? typeId) {
-    final normalized =
-        (typeId == null || typeId.trim().isEmpty) ? null : typeId.trim();
-    if (selectedTypeId.value == normalized) return;
-    selectedTypeId.value = normalized;
+  String _normalizeBooleanFilter(String? value) {
+    final normalized = value?.trim().toLowerCase();
+    if (normalized == 'true' || normalized == 'false' || normalized == 'all') {
+      return normalized!;
+    }
+    return 'all';
+  }
+
+  void setIsMilking(String value) {
+    final normalized = _normalizeBooleanFilter(value);
+    if (selectedIsMilking.value == normalized) return;
+    selectedIsMilking.value = normalized;
+    fetchReport();
+  }
+
+  void setIsPregnant(String value) {
+    final normalized = _normalizeBooleanFilter(value);
+    if (selectedIsPregnant.value == normalized) return;
+    selectedIsPregnant.value = normalized;
     fetchReport();
   }
 
@@ -214,7 +209,8 @@ class CowPregnantReportController extends GetxController {
   }
 
   void clearFilters() {
-    selectedTypeId.value = null;
+    selectedIsMilking.value = 'all';
+    selectedIsPregnant.value = 'all';
     selectedShedNumber.value = null;
     final now = DateTime.now();
     selectedDate.value = DateTime(now.year, now.month, now.day);
@@ -236,13 +232,10 @@ class CowPregnantReportController extends GetxController {
 
     isExporting.value = true;
     try {
-      final selectedType = availableTypes.firstWhereOrNull(
-        (t) => t.id == selectedTypeId.value,
-      );
-
       await CowPregnantReportPdfExporter.exportToPdf(
         report: data,
-        selectedTypeName: selectedType?.typeName,
+        selectedIsMilking: selectedIsMilking.value,
+        selectedIsPregnant: selectedIsPregnant.value,
         selectedShedLabel: selectedShedNumber.value,
       );
 

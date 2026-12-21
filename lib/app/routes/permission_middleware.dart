@@ -96,6 +96,7 @@ class RoutePermissionRegistry {
     switch (route) {
       case AppRoutes.cows:
       case AppRoutes.cowPregnantReport:
+      case AppRoutes.cowReproductionReport:
       case AppRoutes.cowDetails:
         return PermissionGuardMiddleware(
           requiredModule: PermissionModules.cow,
