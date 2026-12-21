@@ -284,67 +284,75 @@ class MedicalStockScreen extends GetView<MedicalStockController> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           // Left: Module label & Title
-          Row(
-            children: [
-              Obx(
-                () => IconButton(
-                  icon: Icon(
-                    controller.isSidebarCollapsed.value ? Icons.menu_open_rounded : Icons.menu_rounded,
-                    size: 22,
-                  ),
-                  tooltip: controller.isSidebarCollapsed.value ? 'Expand Sidebar' : 'Collapse Sidebar',
-                  onPressed: controller.toggleSidebar,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Text(
-                  'VETERINARY & PHARMACY',
-                  style: TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
+          Flexible(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Obx(
+                  () => IconButton(
+                    icon: Icon(
+                      controller.isSidebarCollapsed.value ? Icons.menu_open_rounded : Icons.menu_rounded,
+                      size: 22,
+                    ),
+                    tooltip: controller.isSidebarCollapsed.value ? 'Expand Sidebar' : 'Collapse Sidebar',
+                    onPressed: controller.toggleSidebar,
                   ),
                 ),
-              ),
-              const SizedBox(width: 14),
-              const Text(
-                'Medical Stock Management',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(width: 12),
-              PulsingBadge(
-                child: Container(
+                const SizedBox(width: 8),
+                Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.25)),
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(6),
                   ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(PhosphorIconsRegular.shieldCheck, size: 14, color: Color(0xFF10B981)),
-                      SizedBox(width: 5),
-                      Text(
-                        'FEFO Compliant',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF10B981),
-                        ),
-                      ),
-                    ],
+                  child: const Text(
+                    'VETERINARY & PHARMACY',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 14),
+                const Flexible(
+                  child: Text(
+                    'Medical Stock Management',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                PulsingBadge(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.25)),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(PhosphorIconsRegular.shieldCheck, size: 14, color: Color(0xFF10B981)),
+                        SizedBox(width: 5),
+                        Text(
+                          'FEFO Compliant',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF10B981),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
+          const SizedBox(width: 12),
 
           // Right: Gaushala Selector & Refresh & User Profile
           Row(

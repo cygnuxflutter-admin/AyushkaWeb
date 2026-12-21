@@ -58,7 +58,10 @@ class TransactionDetailsDialog extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
                               typeEnum.label,
@@ -68,7 +71,6 @@ class TransactionDetailsDialog extends StatelessWidget {
                                 color: typeEnum.color,
                               ),
                             ),
-                            const SizedBox(width: 10),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
@@ -176,11 +178,15 @@ class TransactionDetailsDialog extends StatelessWidget {
                       children: [
                         const Icon(PhosphorIconsRegular.stack, size: 18, color: AppColors.primary),
                         const SizedBox(width: 8),
-                        const Text(
-                          'Batches Allocation Breakdown',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimaryLight),
+                        const Expanded(
+                          child: Text(
+                            'Batches Allocation Breakdown',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimaryLight),
+                          ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 8),
                         Text(
                           '${txn.batches.length} batch${txn.batches.length != 1 ? 'es' : ''}',
                           style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight),
@@ -301,10 +307,15 @@ class TransactionDetailsDialog extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Recorded By: ${txn.recordedByName ?? 'Admin'}',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textMutedLight),
+                  Expanded(
+                    child: Text(
+                      'Recorded By: ${txn.recordedByName ?? 'Admin'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: AppColors.textMutedLight),
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   CustomButton(
                     text: 'Close',
                     variant: ButtonVariant.outlined,

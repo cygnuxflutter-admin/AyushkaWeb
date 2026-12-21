@@ -136,9 +136,10 @@ class LogoutConfirmationDialog extends StatelessWidget {
                 ),
 
                 // Main Dialog Body
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(26, 28, 26, 24),
-                  child: Column(
+                SingleChildScrollView(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(26, 28, 26, 24),
+                    child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       // Prominent Glowing Logout Icon
@@ -362,6 +363,7 @@ class LogoutConfirmationDialog extends StatelessWidget {
                       ),
                     ],
                   ),
+                ),
                 ),
               ],
             ),

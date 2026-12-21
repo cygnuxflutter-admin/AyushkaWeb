@@ -179,49 +179,64 @@ class _AdministerDoseQuickDialogState extends State<AdministerDoseQuickDialog> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primary.withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(6),
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.primary.withValues(alpha: 0.15),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          widget.alert.cowTag,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                      ),
+                                      if (widget.alert.calfName != null && widget.alert.calfName!.isNotEmpty) ...[
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text(
+                                            '(${widget.alert.calfName})',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
-                                  child: Text(
-                                    widget.alert.cowTag,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                ),
-                                if (widget.alert.calfName != null && widget.alert.calfName!.isNotEmpty) ...[
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    '(${widget.alert.calfName})',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                                  ),
-                                ],
-                                const Spacer(),
-                                if (widget.alert.isCritical)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.errorBg,
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
-                                    ),
-                                    child: const Text(
+                                  if (widget.alert.isCritical)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.errorBg,
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+                                      ),
+                                      child: const Text(
                                       'CRITICAL',
                                       style: TextStyle(
                                         color: AppColors.error,
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.bold,
                                       ),
+                                      ),
                                     ),
-                                  ),
-                              ],
+                                ],
+                              ),
                             ),
                             const SizedBox(height: 8),
                             Text(
@@ -274,28 +289,36 @@ class _AdministerDoseQuickDialogState extends State<AdministerDoseQuickDialog> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            const Icon(PhosphorIconsRegular.calendarBlank, size: 18, color: AppColors.primary),
-                            const SizedBox(width: 10),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Administered Date & Time',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                  ),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              const Icon(PhosphorIconsRegular.calendarBlank, size: 18, color: AppColors.primary),
+                              const SizedBox(width: 10),
+                              Flexible(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Administered Date & Time',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      DateFormat('dd MMM yyyy, hh:mm a').format(_administeredDate),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  DateFormat('dd MMM yyyy, hh:mm a').format(_administeredDate),
-                                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
-                                ),
-                              ],
-                            ),
-                          ],
+                              ),
+                            ],
+                          ),
                         ),
                         const Icon(Icons.arrow_drop_down, color: AppColors.primary),
                       ],
@@ -409,7 +432,7 @@ class _AdministerDoseQuickDialogState extends State<AdministerDoseQuickDialog> {
       backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
           child: formBody,
         ),

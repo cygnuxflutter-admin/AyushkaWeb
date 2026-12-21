@@ -244,20 +244,27 @@ class TreatmentDetailsScreen extends GetView<TreatmentDetailsController> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.arrow_back_rounded, size: 20),
-                tooltip: 'Back to Treatments',
-                onPressed: controller.backToTreatments,
-              ),
-              const SizedBox(width: 8),
-              const Text(
-                'Treatment Details & Multi-Dose Timeline',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-              ),
-            ],
+          Expanded(
+            child: Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                  tooltip: 'Back to Treatments',
+                  onPressed: controller.backToTreatments,
+                ),
+                const SizedBox(width: 8),
+                const Flexible(
+                  child: Text(
+                    'Treatment Details & Multi-Dose Timeline',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
           ),
+          const SizedBox(width: 12),
           Row(
             children: [
               const NotificationBellWidget(),

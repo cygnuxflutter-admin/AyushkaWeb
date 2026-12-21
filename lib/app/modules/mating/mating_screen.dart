@@ -201,16 +201,23 @@ class MatingScreen extends GetView<MatingController> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              const Icon(PhosphorIconsRegular.heartStraight, color: AppColors.primary, size: 22),
-              const SizedBox(width: 10),
-              Text(
-                'Breeding & Artificial Insemination (AI)',
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-              ),
-            ],
+          Expanded(
+            child: Row(
+              children: [
+                const Icon(PhosphorIconsRegular.heartStraight, color: AppColors.primary, size: 22),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    'Breeding & Artificial Insemination (AI)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
           ),
+          const SizedBox(width: 12),
           Row(
             children: [
               const GlobalGaushalaSelector(),

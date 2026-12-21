@@ -31,8 +31,14 @@ class MilkMatrixMetricCards extends StatelessWidget {
 
       return LayoutBuilder(
         builder: (context, constraints) {
-          final isCompact = constraints.maxWidth < 700;
-          final cardWidth = isCompact ? (constraints.maxWidth - 12) / 2 : (constraints.maxWidth - 36) / 4;
+          final double cardWidth;
+          if (constraints.maxWidth < 460) {
+            cardWidth = constraints.maxWidth;
+          } else if (constraints.maxWidth < 700) {
+            cardWidth = (constraints.maxWidth - 12) / 2;
+          } else {
+            cardWidth = (constraints.maxWidth - 36) / 4;
+          }
 
           return Wrap(
             spacing: 12,

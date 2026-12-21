@@ -225,28 +225,34 @@ class _QuickMedicalInwardDialogState extends State<QuickMedicalInwardDialog> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            const Icon(PhosphorIconsRegular.calendarCheck, size: 18, color: AppColors.primary),
-                            const SizedBox(width: 10),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Batch Expiration Date',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                  ),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              const Icon(PhosphorIconsRegular.calendarCheck, size: 18, color: AppColors.primary),
+                              const SizedBox(width: 10),
+                              Flexible(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Batch Expiration Date',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      DateFormat('dd MMM yyyy').format(_expiryDate),
+                                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  DateFormat('dd MMM yyyy').format(_expiryDate),
-                                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
-                                ),
-                              ],
-                            ),
-                          ],
+                              ),
+                            ],
+                          ),
                         ),
                         const Icon(Icons.arrow_drop_down, color: AppColors.primary),
                       ],
@@ -368,7 +374,7 @@ class _QuickMedicalInwardDialogState extends State<QuickMedicalInwardDialog> {
       backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 500),
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
           child: formBody,
         ),
