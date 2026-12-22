@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -391,6 +392,58 @@ void main() {
         'Date: 17-12-2026',
       );
     });
+
+    test(
+        'Omits right table until left table is full and draws right table borders only for actual rows',
+        () async {
+      Future<Uint8List> buildPdfForCount(int count) {
+        final rows = List<CowPregnantReportRow>.generate(
+          count,
+          (i) => CowPregnantReportRow(
+            slNo: i + 1,
+            cattleId: '${10 + i}',
+            pregTime: '00-07-${(10 + (i % 18)).toString().padLeft(2, '0')}',
+          ),
+        );
+        final report = CowPregnantReportModel(
+          gaushalaName: 'Gaushala 2',
+          date: '2026-12-22',
+          displayDate: '22-12-2026',
+          totalCows: count,
+          sheds: [
+            ShedReportGroup(
+              shedName: 'Gaushala 2',
+              shedNumber: '2',
+              totalCows: count,
+              rows: rows,
+            ),
+          ],
+          rows: rows,
+        );
+        return CowPregnantReportPdfExporter.generatePdfBytes(
+          report: report,
+          selectedIsMilking: 'all',
+          selectedIsPregnant: 'true',
+        );
+      }
+
+      final String stream1 = _extractPdfStreamText(await buildPdfForCount(1));
+      final String stream35 = _extractPdfStreamText(await buildPdfForCount(35));
+      final String stream36 = _extractPdfStreamText(await buildPdfForCount(36));
+      final String stream70 = _extractPdfStreamText(await buildPdfForCount(70));
+
+      expect(RegExp(r'PREG\.').allMatches(stream1).length, 1);
+      expect(RegExp(r'PREG\.').allMatches(stream35).length, 1);
+      expect(RegExp(r'PREG\.').allMatches(stream36).length, 2);
+      expect(RegExp(r'PREG\.').allMatches(stream70).length, 2);
+
+      final int lines35 = RegExp(r'\bl\b').allMatches(stream35).length;
+      final int lines36 = RegExp(r'\bl\b').allMatches(stream36).length;
+      final int lines70 = RegExp(r'\bl\b').allMatches(stream70).length;
+
+      expect(lines36, greaterThan(lines35));
+      expect(lines36, lessThan(lines70));
+    });
   });
 }
 
@@ -414,4 +467,19 @@ bool _hasA4PortraitMediaBox(Uint8List pdfBytes) {
   final double? h = double.tryParse(match.group(2)!);
   if (w == null || h == null) return false;
   return (w - 595.28).abs() < 1.0 && (h - 841.89).abs() < 1.0 && h > w;
+}
+
+String _extractPdfStreamText(Uint8List pdfBytes) {
+  final String raw = latin1.decode(pdfBytes);
+  final StringBuffer buffer = StringBuffer();
+  for (final RegExpMatch match
+      in RegExp(r'stream\r?\n([\s\S]*?)\r?\nendstream').allMatches(raw)) {
+    final List<int> encoded = latin1.encode(match.group(1)!);
+    try {
+      buffer.writeln(latin1.decode(zlib.decode(encoded)));
+    } catch (_) {
+      buffer.writeln(match.group(1)!);
+    }
+  }
+  return buffer.toString();
 }

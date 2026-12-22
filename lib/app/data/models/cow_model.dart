@@ -302,19 +302,24 @@ class CowModel {
     if (!isFemale || isDeleted || isDelete || isDied || isDead || !isActive) {
       return false;
     }
+    if (isMilking) {
+      return true;
+    }
+    final status = (milkingStatus ?? '').trim().toLowerCase();
+    if (status == 'milking' || status == 'yes' || status == 'true' || status == 'lactating') {
+      return true;
+    }
     final type = (cowType?.typeName ?? '').trim().toLowerCase();
     final tag = (cowType?.tag ?? '').trim().toLowerCase();
 
     // Must match milking or milking pregnant
-    final isMilking = type.contains('milk') ||
+    return type.contains('milk') ||
         type.contains('lact') ||
         type.contains('દોઝણી') ||
         type.contains('દૂધ') ||
         type.contains('दुधारू') ||
         tag.contains('milk') ||
         tag.contains('lact');
-
-    return isMilking;
   }
 
   /// Status hierarchy:
