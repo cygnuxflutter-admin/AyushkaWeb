@@ -70,6 +70,9 @@ class _AddProductionDialogState extends State<AddProductionDialog> {
     _shift = (shiftVal == 'all' || shiftVal.isEmpty) ? 'morning' : shiftVal;
 
     _initializeBulkEntries();
+    if (_controller.activeCows.isEmpty && !_controller.isLoadingAuxData.value) {
+      Future.microtask(() => _controller.fetchAuxData());
+    }
 
     _bulkSearchCtrl.addListener(() {
       setState(() {
@@ -336,6 +339,9 @@ class _AddProductionDialogState extends State<AddProductionDialog> {
                 setState(() {
                   _currentMode = ProductionEntryMode.bulk;
                   _initializeBulkEntries();
+    if (_controller.activeCows.isEmpty && !_controller.isLoadingAuxData.value) {
+      Future.microtask(() => _controller.fetchAuxData());
+    }
                 });
               },
               child: Container(
@@ -503,25 +509,28 @@ class _AddProductionDialogState extends State<AddProductionDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Cow Dropdown
-            CustomDropdownSearch<CowModel>(
-              key: ValueKey('cow_select_$_formResetKey'),
-              label: 'Select Cow (Milking & Milking-Pregnant Only)',
-              isRequired: true,
-              hint: 'Search cow tag or name...',
-              searchable: true,
-              items: _controller.milkingCows,
-              selectedItem: _selectedCow,
-              itemAsString: (c) {
-                final typeStr = (c.cowType?.typeName != null && c.cowType!.typeName.trim().isNotEmpty)
-                    ? ' • ${c.cowType!.typeName}'
-                    : '';
-                return c.tagId.isNotEmpty
-                    ? '${c.tagId}${c.calfName != null && c.calfName!.isNotEmpty ? " (${c.calfName})" : ""}$typeStr'
-                    : c.id;
-              },
-              customItemBuilder: (context, cow, isDisabled, isSelected) {
-                final typeName = cow.cowType?.typeName ?? 'Milking';
-                final isPregnant = typeName.toLowerCase().contains('preg') || typeName.toLowerCase().contains('ગાભણ');
+            Obx(() {
+              final cows = _controller.milkingCows;
+              final isLoadingCows = _controller.isLoadingAuxData.value && cows.isEmpty;
+              return CustomDropdownSearch<CowModel>(
+                key: ValueKey('cow_select_${_formResetKey}_${cows.length}'),
+                label: 'Select Cow (Milking & Milking-Pregnant Only)',
+                isRequired: true,
+                hint: isLoadingCows ? 'Loading cows...' : 'Search cow tag or name...',
+                searchable: true,
+                items: cows,
+                selectedItem: _selectedCow,
+                itemAsString: (c) {
+                  final typeStr = (c.cowType?.typeName != null && c.cowType!.typeName.trim().isNotEmpty)
+                      ? ' • ${c.cowType!.typeName}'
+                      : '';
+                  return c.tagId.isNotEmpty
+                      ? '${c.tagId}${c.calfName != null && c.calfName!.isNotEmpty ? " (${c.calfName})" : ""}$typeStr'
+                      : c.id;
+                },
+                customItemBuilder: (context, cow, isDisabled, isSelected) {
+                  final typeName = cow.cowType?.typeName ?? 'Milking';
+                  final isPregnant = cow.isPregnant || typeName.toLowerCase().contains('preg') || typeName.toLowerCase().contains('ગાભણ');
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   color: isSelected
@@ -598,24 +607,28 @@ class _AddProductionDialogState extends State<AddProductionDialog> {
                   ),
                 );
               },
-              onChanged: (c) => setState(() => _selectedCow = c),
-              prefixIcon: PhosphorIconsRegular.cow,
-            ),
+                onChanged: (c) => setState(() => _selectedCow = c),
+                prefixIcon: PhosphorIconsRegular.cow,
+              );
+            }),
             const SizedBox(height: 14),
 
             // Worker Dropdown
-            CustomDropdownSearch<WorkerModel>(
-              key: ValueKey('worker_select_$_formResetKey'),
-              label: 'Milking Worker / Reported By',
-              isRequired: true,
-              hint: 'Select farm worker...',
-              searchable: true,
-              items: _controller.activeWorkers,
-              selectedItem: _selectedWorker,
-              itemAsString: (w) => w.name,
-              onChanged: (w) => setState(() => _selectedWorker = w),
-              prefixIcon: Icons.badge_rounded,
-            ),
+            Obx(() {
+              final workers = _controller.activeWorkers.toList();
+              return CustomDropdownSearch<WorkerModel>(
+                key: ValueKey('worker_select_${_formResetKey}_${workers.length}'),
+                label: 'Milking Worker / Reported By',
+                isRequired: true,
+                hint: 'Select farm worker...',
+                searchable: true,
+                items: workers,
+                selectedItem: _selectedWorker,
+                itemAsString: (w) => w.name,
+                onChanged: (w) => setState(() => _selectedWorker = w),
+                prefixIcon: Icons.badge_rounded,
+              );
+            }),
             const SizedBox(height: 14),
 
             // Quantity (L)

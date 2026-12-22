@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+import '../../../core/utils/responsive_layout.dart';
 import '../../../core/values/app_colors.dart';
 import '../../../core/widgets/adaptive_dialog_frame.dart';
 import '../../../core/widgets/custom_button.dart';
@@ -241,13 +242,14 @@ class _DirectPregnancyDialogState extends State<DirectPregnancyDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final isMobile = ResponsiveLayout.isMobile(context);
     final isCowLocked = widget.preselectedCow != null;
 
     return AdaptiveDialogFrame(
       title: 'Add Pregnancy (Direct)',
       maxWidth: 540,
       header: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24, vertical: 16),
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
@@ -302,10 +304,13 @@ class _DirectPregnancyDialogState extends State<DirectPregnancyDialog> {
                 padding: EdgeInsets.symmetric(vertical: 40),
                 child: Center(child: CustomInlineLoader(size: 28)),
               )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
+            : SingleChildScrollView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.all(isMobile ? 16 : 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                   // 1. Female Cow Selector
                   Text(
                     'Female Cow *',
@@ -392,17 +397,18 @@ class _DirectPregnancyDialogState extends State<DirectPregnancyDialog> {
                         return ChoiceChip(
                           label: Text('$month ${month == 1 ? 'Month' : 'Months'}'),
                           selected: isSelected,
-                          selectedColor: const Color(0xFF10B981).withValues(alpha: 0.18),
+                          selectedColor: AppColors.primary,
+                          checkmarkColor: Colors.white,
                           labelStyle: TextStyle(
                             fontSize: 12,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                             color: isSelected
-                                ? const Color(0xFF047857)
+                                ? Colors.white
                                 : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight),
                           ),
                           side: BorderSide(
                             color: isSelected
-                                ? const Color(0xFF10B981)
+                                ? AppColors.primary
                                 : (isDark ? AppColors.borderDark : AppColors.borderLight),
                           ),
                           onSelected: (_) => setState(() => _pregnancyMonths = month),
@@ -523,23 +529,37 @@ class _DirectPregnancyDialogState extends State<DirectPregnancyDialog> {
                   ),
                 ],
               ),
+              ),
       ),
-      footer: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          CustomButton(
-            text: 'Cancel',
-            variant: ButtonVariant.outlined,
-            onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(false),
+      footer: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: isMobile ? 16 : 24,
+          vertical: 14,
+        ),
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: isDark ? AppColors.borderDark : AppColors.borderLight,
+            ),
           ),
-          const SizedBox(width: 12),
-          CustomButton(
-            text: _isSubmitting ? 'Saving...' : 'Save Pregnancy',
-            icon: PhosphorIconsRegular.checkCircle,
-            isLoading: _isSubmitting,
-            onPressed: (_isSubmitting || _isLoadingCows) ? null : _submit,
-          ),
-        ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            CustomButton(
+              text: 'Cancel',
+              variant: ButtonVariant.outlined,
+              onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(false),
+            ),
+            const SizedBox(width: 12),
+            CustomButton(
+              text: _isSubmitting ? 'Saving...' : 'Save Pregnancy',
+              icon: PhosphorIconsRegular.checkCircle,
+              isLoading: _isSubmitting,
+              onPressed: (_isSubmitting || _isLoadingCows) ? null : _submit,
+            ),
+          ],
+        ),
       ),
     );
   }

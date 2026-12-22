@@ -145,17 +145,18 @@ class CowPregnantReportPdfExporter {
                         child: _buildHalfTable(
                           rows: leftRecords,
                           startSerialNo: pageStart + 1,
-                          targetRowCount: leftRecords.length,
                         ),
                       ),
-                      pw.SizedBox(
-                        width: _tableWidth,
-                        child: _buildHalfTable(
-                          rows: rightRecords,
-                          startSerialNo: pageStart + recordsPerTable + 1,
-                          targetRowCount: leftRecords.length,
-                        ),
-                      ),
+                      if (rightRecords.isNotEmpty)
+                        pw.SizedBox(
+                          width: _tableWidth,
+                          child: _buildHalfTable(
+                            rows: rightRecords,
+                            startSerialNo: pageStart + recordsPerTable + 1,
+                          ),
+                        )
+                      else
+                        pw.SizedBox(width: _tableWidth),
                     ],
                   ),
                 ],
@@ -220,7 +221,6 @@ class CowPregnantReportPdfExporter {
   static pw.Widget _buildHalfTable({
     required List<CowPregnantReportRow> rows,
     required int startSerialNo,
-    required int targetRowCount,
   }) {
     final List<pw.TableRow> tableRows = <pw.TableRow>[
       pw.TableRow(
@@ -233,30 +233,18 @@ class CowPregnantReportPdfExporter {
       ),
     ];
 
-    for (int i = 0; i < targetRowCount; i++) {
-      if (i < rows.length) {
-        final CowPregnantReportRow row = rows[i];
-        final int sl = row.slNo > 0 ? row.slNo : (startSerialNo + i);
-        tableRows.add(
-          pw.TableRow(
-            children: [
-              _buildDataCell('$sl'),
-              _buildDataCell(row.displayCattleId),
-              _buildDataCell(row.displayPregTime),
-            ],
-          ),
-        );
-      } else {
-        tableRows.add(
-          pw.TableRow(
-            children: [
-              _buildDataCell(''),
-              _buildDataCell(''),
-              _buildDataCell(''),
-            ],
-          ),
-        );
-      }
+    for (int i = 0; i < rows.length; i++) {
+      final CowPregnantReportRow row = rows[i];
+      final int sl = row.slNo > 0 ? row.slNo : (startSerialNo + i);
+      tableRows.add(
+        pw.TableRow(
+          children: [
+            _buildDataCell('$sl'),
+            _buildDataCell(row.displayCattleId),
+            _buildDataCell(row.displayPregTime),
+          ],
+        ),
+      );
     }
 
     return pw.Table(

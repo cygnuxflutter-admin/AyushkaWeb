@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+import '../../../core/utils/responsive_layout.dart';
 import '../../../core/values/app_colors.dart';
 import '../../../core/widgets/adaptive_dialog_frame.dart';
 import '../../../core/widgets/custom_button.dart';
@@ -186,13 +187,15 @@ class _DirectCalvingDialogState extends State<DirectCalvingDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final isMobile = ResponsiveLayout.isMobile(context);
     final isCowLocked = widget.preselectedCow != null;
 
     return AdaptiveDialogFrame(
       title: 'Record Delivery (Direct)',
       maxWidth: 500,
+      maxHeight: 560,
       header: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24, vertical: 16),
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
@@ -247,10 +250,13 @@ class _DirectCalvingDialogState extends State<DirectCalvingDialog> {
                 padding: EdgeInsets.symmetric(vertical: 40),
                 child: Center(child: CustomInlineLoader(size: 28)),
               )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
+            : SingleChildScrollView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.all(isMobile ? 16 : 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                   // Info banner
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -364,24 +370,38 @@ class _DirectCalvingDialogState extends State<DirectCalvingDialog> {
                   ),
                 ],
               ),
+              ),
       ),
-      footer: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          CustomButton(
-            text: 'Cancel',
-            variant: ButtonVariant.outlined,
-            onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(false),
+      footer: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: isMobile ? 16 : 24,
+          vertical: 14,
+        ),
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: isDark ? AppColors.borderDark : AppColors.borderLight,
+            ),
           ),
-          const SizedBox(width: 12),
-          CustomButton(
-            text: _isSubmitting ? 'Saving...' : 'Record Delivery',
-            icon: PhosphorIconsRegular.checkCircle,
-            backgroundColor: const Color(0xFF0D9488),
-            isLoading: _isSubmitting,
-            onPressed: (_isSubmitting || _isLoadingCows) ? null : _submit,
-          ),
-        ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            CustomButton(
+              text: 'Cancel',
+              variant: ButtonVariant.outlined,
+              onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(false),
+            ),
+            const SizedBox(width: 12),
+            CustomButton(
+              text: _isSubmitting ? 'Saving...' : 'Record Delivery',
+              icon: PhosphorIconsRegular.checkCircle,
+              backgroundColor: const Color(0xFF0D9488),
+              isLoading: _isSubmitting,
+              onPressed: (_isSubmitting || _isLoadingCows) ? null : _submit,
+            ),
+          ],
+        ),
       ),
     );
   }

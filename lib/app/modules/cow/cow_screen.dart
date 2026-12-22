@@ -493,6 +493,7 @@ class CowScreen extends GetView<CowController> {
         final actionButtons = Wrap(
           spacing: 10,
           runSpacing: 10,
+          alignment: isStackNeeded ? WrapAlignment.start : WrapAlignment.end,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             if (controller.canTransferShed)
@@ -552,7 +553,7 @@ class CowScreen extends GetView<CowController> {
           children: [
             Expanded(child: titleSection),
             const SizedBox(width: 16),
-            Flexible(child: actionButtons),
+            actionButtons,
           ],
         );
       },

@@ -222,6 +222,16 @@ void main() {
       expect(milkingAmpPregnantCow.isMilkingOrMilkingPregnant, true);
       expect(lactatingCow.isMilkingOrMilkingPregnant, true);
 
+      final boolFlagMilkingCow = CowModel.fromJson({
+        'id': '29',
+        'tag_id': 'COW-29',
+        'isFemale': true,
+        'isActive': true,
+        'isMilking': true,
+        'type': {'id': 't8', 'typeName': 'Cow'},
+      });
+      expect(boolFlagMilkingCow.isMilkingOrMilkingPregnant, true);
+
       // ALL others must be false ("biji koi pan nahee")
       expect(dryCow.isMilkingOrMilkingPregnant, false);
       expect(plainPregnantCow.isMilkingOrMilkingPregnant, false);
