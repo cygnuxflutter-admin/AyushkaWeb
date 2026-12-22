@@ -264,9 +264,8 @@ class DashboardScreen extends GetView<DashboardController> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Flexible(
+          Expanded(
             child: Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
                 Obx(
                   () => IconButton(
@@ -322,25 +321,24 @@ class DashboardScreen extends GetView<DashboardController> {
             ),
           ),
           const SizedBox(width: 12),
-          Flexible(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const GlobalGaushalaSelector(),
-                const SizedBox(width: 8),
-                const NotificationBellWidget(),
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: const Icon(Icons.refresh_rounded, size: 20),
-                  tooltip: 'Refresh Farm Data',
-                  onPressed: controller.refreshFarmData,
-                ),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Obx(() => HeaderUserProfileBadge(user: controller.currentUser.value)),
-                ),
-              ],
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const GlobalGaushalaSelector(),
+              const SizedBox(width: 8),
+              const NotificationBellWidget(),
+              const SizedBox(width: 8),
+              IconButton(
+                icon: const Icon(Icons.refresh_rounded, size: 20),
+                tooltip: 'Refresh Farm Data',
+                onPressed: controller.refreshFarmData,
+              ),
+              const SizedBox(width: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 170),
+                child: Obx(() => HeaderUserProfileBadge(user: controller.currentUser.value)),
+              ),
+            ],
           ),
         ],
       ),

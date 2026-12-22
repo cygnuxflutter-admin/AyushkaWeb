@@ -7,6 +7,8 @@ import 'package:ayushka/app/data/models/dashboard_alerts_model.dart';
 import 'package:ayushka/app/data/models/medical_item_model.dart';
 import 'package:ayushka/app/data/models/user_model.dart';
 import 'package:ayushka/app/modules/dashboard/widgets/administer_dose_quick_dialog.dart';
+import 'package:ayushka/app/modules/dashboard/dashboard_controller.dart';
+import 'package:ayushka/app/modules/dashboard/widgets/dashboard_farm_telemetry_card.dart';
 import 'package:ayushka/app/modules/dashboard/widgets/dashboard_kpi_strip.dart';
 import 'package:ayushka/app/modules/dashboard/widgets/quick_feed_inward_dialog.dart';
 import 'package:ayushka/app/modules/dashboard/widgets/quick_medical_inward_dialog.dart';
@@ -14,6 +16,26 @@ import 'package:ayushka/app/modules/medical_stock/dialogs/outward_success_dialog
 import 'package:ayushka/app/modules/medical_stock/dialogs/transaction_details_dialog.dart';
 import 'package:ayushka/modules/milk/controllers/milk_summary_controller.dart';
 import 'package:ayushka/modules/milk/views/widgets/milk_matrix_metric_cards.dart';
+
+class _FakeDashboardController extends GetxController implements DashboardController {
+  @override
+  final RxInt registeredCattleCount = 45.obs;
+  @override
+  final RxInt femaleCattleCount = 35.obs;
+  @override
+  final RxInt maleCattleCount = 10.obs;
+  @override
+  final RxDouble todayMilkProduced = 142.5.obs;
+  @override
+  final RxDouble todayMorningProduced = 82.0.obs;
+  @override
+  final RxDouble todayEveningProduced = 60.5.obs;
+  @override
+  final RxDouble fridgeMilkAvailable = 48.0.obs;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _FakeMilkSummaryController extends GetxController implements MilkSummaryController {
   @override
@@ -342,6 +364,35 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'MilkMatrixMetricCards overflowed on ${entry.key}');
+      }
+    });
+
+    testWidgets('DashboardFarmTelemetryCard renders without overflow on narrow desktop columns (220px - 320px)', (WidgetTester tester) async {
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final controller = _FakeDashboardController();
+
+      for (final cardWidth in [220.0, 260.0, 300.0, 360.0]) {
+        tester.view.physicalSize = const Size(1200, 900);
+        tester.view.devicePixelRatio = 1.0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: SizedBox(
+                  width: cardWidth,
+                  child: DashboardFarmTelemetryCard(controller: controller),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'DashboardFarmTelemetryCard overflowed at width $cardWidth');
       }
     });
   });
