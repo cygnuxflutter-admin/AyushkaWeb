@@ -235,7 +235,9 @@ class ReproductionHistorySections extends StatelessWidget {
               subtitle: row.pregnancy.isPregnant &&
                       row.pregnancy.pregTime.isNotEmpty
                   ? 'Duration: ${row.pregnancy.pregTime}'
-                  : 'Total Pregnancies: ${row.pregnancy.totalPregnancies}',
+                  : row.pregnancy.lastPregnancyTime.isNotEmpty
+                      ? 'Since last: ${row.pregnancy.lastPregnancyTime}'
+                      : 'Total Pregnancies: ${row.pregnancy.totalPregnancies}',
               color: row.pregnancy.isPregnant
                   ? const Color(0xFF10B981)
                   : Colors.blueGrey,
@@ -245,8 +247,8 @@ class ReproductionHistorySections extends StatelessWidget {
             _SummaryMiniCard(
               title: 'Total Deliveries',
               value: '${row.delivery.totalDeliveries}',
-              subtitle: row.delivery.lastDeliveryDate.isNotEmpty
-                  ? 'Last: ${row.delivery.lastDeliveryDate}'
+              subtitle: row.delivery.deliveryTime.isNotEmpty
+                  ? 'Since last: ${row.delivery.deliveryTime}'
                   : 'No deliveries recorded',
               color: const Color(0xFF0D9488),
               icon: PhosphorIconsRegular.sparkle,

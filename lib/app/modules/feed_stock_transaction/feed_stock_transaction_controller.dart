@@ -23,8 +23,8 @@ import '../../data/models/user_model.dart';
 import '../../data/services/api_service.dart';
 import '../../data/services/gaushala_session_service.dart';
 import '../../data/services/permission_service.dart';
+import '../../data/services/session_manager.dart';
 import '../../data/services/storage_service.dart';
-import '../../routes/app_routes.dart';
 import '../../core/widgets/adaptive_dialog_frame.dart';
 import '../feed_item/feed_item_controller.dart';
 
@@ -167,11 +167,7 @@ class FeedStockTransactionController extends GetxController {
     isSidebarCollapsed.value = !isSidebarCollapsed.value;
   }
 
-  Future<void> logout() async {
-    _storageService.removeToken();
-    _storageService.removeUser();
-    Get.offAllNamed(AppRoutes.auth);
-  }
+  Future<void> logout() => SessionManager.logout();
 
   Future<void> loadInitialData() async {
     isLoading.value = true;

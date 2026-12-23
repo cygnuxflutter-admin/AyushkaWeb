@@ -9,6 +9,7 @@ import '../../data/models/breed_model.dart';
 import '../../data/models/user_model.dart';
 import '../../data/services/api_service.dart';
 import '../../data/services/permission_service.dart';
+import '../../data/services/session_manager.dart';
 import '../../data/services/storage_service.dart';
 import '../../routes/app_routes.dart';
 import '../../core/utils/responsive_layout.dart';
@@ -102,6 +103,7 @@ class BreedController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    SessionManager.registerCache('breed', _cachedBreeds.clear);
     _loadUser();
     final user = currentUser.value ?? _storageService.getUser();
     final bool canAccess = (user?.isSuperAdmin ?? false) ||
@@ -139,12 +141,7 @@ class BreedController extends GetxController {
     isSidebarCollapsed.value = !isSidebarCollapsed.value;
   }
 
-  Future<void> logout() async {
-    _cachedBreeds.clear();
-    await _storageService.removeToken();
-    await _storageService.removeUser();
-    Get.offAllNamed(AppRoutes.auth);
-  }
+  Future<void> logout() => SessionManager.logout();
 
   /// Fetches all breeds from GET /api/v1/breed-types
   Future<void> fetchBreeds({

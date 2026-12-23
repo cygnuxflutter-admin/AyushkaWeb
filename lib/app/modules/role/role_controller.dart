@@ -10,6 +10,7 @@ import '../../data/models/role_model.dart';
 import '../../data/models/user_model.dart';
 import '../../data/services/api_service.dart';
 import '../../data/services/permission_service.dart';
+import '../../data/services/session_manager.dart';
 import '../../data/services/storage_service.dart';
 import '../../routes/app_routes.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
@@ -106,6 +107,7 @@ class RoleController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    SessionManager.registerCache('role', _cachedRoles.clear);
     _loadUser();
     if (currentUser.value != null && !currentUser.value!.isSuperAdmin) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -137,12 +139,7 @@ class RoleController extends GetxController {
     isSidebarCollapsed.value = !isSidebarCollapsed.value;
   }
 
-  Future<void> logout() async {
-    _cachedRoles.clear();
-    await _storageService.removeToken();
-    await _storageService.removeUser();
-    Get.offAllNamed(AppRoutes.auth);
-  }
+  Future<void> logout() => SessionManager.logout();
 
   /// Fetches all roles from GET /api/v1/roles
   Future<void> fetchRoles({

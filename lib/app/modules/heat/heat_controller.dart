@@ -9,8 +9,8 @@ import '../../data/models/user_model.dart';
 import '../../data/providers/heat_provider.dart';
 import '../../data/services/gaushala_session_service.dart';
 import '../../data/services/permission_service.dart';
+import '../../data/services/session_manager.dart';
 import '../../data/services/storage_service.dart';
-import '../../routes/app_routes.dart';
 
 /// Centralized Controller for Cow Heat Management & Estrus Monitoring.
 class HeatController extends GetxController {
@@ -208,10 +208,7 @@ class HeatController extends GetxController {
     isSidebarCollapsed.toggle();
   }
 
-  void logout() {
-    _storageService.clearAll();
-    Get.offAllNamed(AppRoutes.auth);
-  }
+  Future<void> logout() => SessionManager.logout();
 
   // ---------------------------------------------------------------------------
   // Data Fetching

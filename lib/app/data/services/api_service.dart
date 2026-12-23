@@ -30,6 +30,7 @@ import '../../../models/permission_model.dart';
 import '../models/dashboard_alerts_model.dart';
 import '../models/cow_heat_model.dart';
 import '../models/cow_mating_model.dart';
+import 'session_manager.dart';
 import 'storage_service.dart';
 
 /// Represents result of downloading/exporting an Excel document.
@@ -224,8 +225,7 @@ class ApiService extends getx.GetxService {
   void _redirectToLogin() {
     if (_isRedirectingToAuth) return; // Guard: already redirecting
     _isRedirectingToAuth = true;
-    _storageService.removeToken();
-    _storageService.removeUser();
+    SessionManager.clear();
     CustomSnackbar.showError(
       title: 'Session Expired',
       message: 'Your login session has expired. Please sign in again.',

@@ -16,8 +16,8 @@ import 'package:ayushka/app/core/values/permission_constants.dart';
 import 'package:ayushka/app/data/services/api_service.dart';
 import 'package:ayushka/app/data/services/gaushala_session_service.dart';
 import 'package:ayushka/app/data/services/permission_service.dart';
+import 'package:ayushka/app/data/services/session_manager.dart';
 import 'package:ayushka/app/data/services/storage_service.dart';
-import 'package:ayushka/app/routes/app_routes.dart';
 import '../models/fridge_stock_model.dart';
 import '../models/milk_bulk_import_model.dart';
 import '../models/milk_daily_summary_model.dart';
@@ -71,10 +71,7 @@ class MilkController extends GetxController {
     isSidebarCollapsed.value = !isSidebarCollapsed.value;
   }
 
-  void logout() async {
-    await _storageService.clearAll();
-    Get.offAllNamed(AppRoutes.auth);
-  }
+  Future<void> logout() => SessionManager.logout();
 
   // ---------------------------------------------------------------------------
   // ACTIVE GAUSHALA & LISTENERS
@@ -563,8 +560,11 @@ class MilkController extends GetxController {
   // ---------------------------------------------------------------------------
   // 5. MONTHLY VARIANCE & ALERTS STATE
   // ---------------------------------------------------------------------------
-  final RxInt varianceYear = DateTime.now().year.obs;
-  final RxInt varianceMonth = (DateTime.now().month == 1 ? 12 : DateTime.now().month - 1).obs;
+  /// First day of the month before [now], rolling back to December in January.
+  static DateTime previousMonth(DateTime now) => DateTime(now.year, now.month - 1);
+
+  final RxInt varianceYear = previousMonth(DateTime.now()).year.obs;
+  final RxInt varianceMonth = previousMonth(DateTime.now()).month.obs;
   final RxBool isCheckingMonthlyAlerts = false.obs;
   final Rxn<Map<String, dynamic>> monthlyAlertResult = Rxn<Map<String, dynamic>>();
 

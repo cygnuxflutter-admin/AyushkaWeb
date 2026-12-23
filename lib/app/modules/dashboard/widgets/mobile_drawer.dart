@@ -498,19 +498,6 @@ class MobileDrawer extends StatelessWidget {
                     if (isModVisible(PermissionModules.cow) &&
                         hasAccess(PermissionModules.cow, PermissionSubModules.cowList))
                       _DrawerItem(
-                        icon: PhosphorIconsRegular.clipboardText,
-                        label: 'Pregnant & Type Report',
-                        isSelected: currentRoute == AppRoutes.cowPregnantReport,
-                        onTap: () {
-                          Get.back();
-                          if (currentRoute != AppRoutes.cowPregnantReport) {
-                            Get.offNamed(AppRoutes.cowPregnantReport);
-                          }
-                        },
-                      ),
-                    if (isModVisible(PermissionModules.cow) &&
-                        hasAccess(PermissionModules.cow, PermissionSubModules.cowList))
-                      _DrawerItem(
                         icon: PhosphorIconsRegular.heartbeat,
                         label: 'Reproduction Reports',
                         isSelected: currentRoute == AppRoutes.cowReproductionReport,

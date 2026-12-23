@@ -4,6 +4,7 @@ import '../../core/widgets/custom_snackbar.dart';
 import '../../data/models/treatment_model.dart';
 import '../../data/models/user_model.dart';
 import '../../data/services/api_service.dart';
+import '../../data/services/session_manager.dart';
 import '../../data/services/storage_service.dart';
 import '../../routes/app_routes.dart';
 import '../notification/notification_controller.dart';
@@ -55,11 +56,7 @@ class TreatmentDetailsController extends GetxController {
     isSidebarCollapsed.toggle();
   }
 
-  void logout() {
-    _storageService.removeToken();
-    _storageService.removeUser();
-    Get.offAllNamed(AppRoutes.auth);
-  }
+  Future<void> logout() => SessionManager.logout();
 
   /// Loads full populated treatment case from backend API
   Future<void> loadTreatmentDetails({bool isSilent = false}) async {

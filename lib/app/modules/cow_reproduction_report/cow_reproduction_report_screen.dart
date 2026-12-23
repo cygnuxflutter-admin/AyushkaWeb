@@ -9,12 +9,11 @@ import '../../core/widgets/custom_loader.dart';
 import '../../core/widgets/global_gaushala_selector.dart';
 import '../../core/widgets/header_user_profile_badge.dart';
 import '../../core/widgets/notification_bell_widget.dart';
-import '../../data/models/cow_pregnant_report_model.dart';
-import '../../data/models/cow_reproduction_report_models.dart';
 import '../../data/models/shed_model.dart';
 import '../dashboard/widgets/mobile_drawer.dart';
 import '../dashboard/widgets/web_sidebar.dart';
 import 'cow_reproduction_report_controller.dart';
+import 'reproduction_report_table.dart';
 import 'widgets/reproduction_cow_detail_dialog.dart';
 
 class CowReproductionReportScreen
@@ -193,18 +192,7 @@ class CowReproductionReportScreen
             );
           }
 
-          switch (controller.currentTabIndex.value) {
-            case 0:
-              return _buildReproductionTab(context, isDark);
-            case 1:
-              return _buildPregnancyTab(context, isDark);
-            case 2:
-              return _buildDeliveryTab(context, isDark);
-            case 3:
-              return _buildAbortionTab(context, isDark);
-            default:
-              return const SizedBox.shrink();
-          }
+          return _buildReportTab(context, isDark);
         }),
       ],
     );
@@ -540,6 +528,8 @@ class CowReproductionReportScreen
               ),
             ),
 
+            _buildColumnsMenu(),
+
             // Excel Export on Pregnancy tab
             if (tab == 1)
               ElevatedButton.icon(
@@ -570,6 +560,36 @@ class CowReproductionReportScreen
                 label: const Text('Export Excel'),
               ),
 
+            // Download PDF (visible columns, current sort)
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF15803D),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed:
+                  controller.isExporting.value || controller.isLoading.value
+                      ? null
+                      : controller.exportPdf,
+              icon: controller.isExporting.value
+                  ? const SizedBox(
+                      width: 15,
+                      height: 15,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(PhosphorIconsRegular.filePdf, size: 18),
+              label: const Text('Download PDF'),
+            ),
+
             // Clear & Refresh
             TextButton.icon(
               onPressed: controller.clearAllFilters,
@@ -583,607 +603,234 @@ class CowReproductionReportScreen
   }
 
   // ===========================================================================
-  // TAB 1: ALL-IN-ONE REPRODUCTION SUMMARY
+  // REPORT TABLE (shared by all tabs)
   // ===========================================================================
-  Widget _buildReproductionTab(BuildContext context, bool isDark) {
-    final data = controller.reproductionReport.value;
+  Widget _buildReportTab(BuildContext context, bool isDark) {
+    final data = controller.currentReportData?.where(controller.matchesRow);
     if (data == null) return _buildEmptyState(isDark);
-
-    final filteredRows = data.rows
-        .where((r) => controller.matchesSearch(
-            r.tagId, r.calfName, r.cattleId, r.cowId))
-        .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildKpiGrid([
-          _KpiSpec(
-            'Total Female Cows',
-            '${data.totalCows}',
-            PhosphorIconsRegular.cow,
-            AppColors.primary,
-          ),
-          _KpiSpec(
-            'Currently Pregnant',
-            '${data.summary.currentlyPregnant}',
-            PhosphorIconsRegular.heartStraight,
-            const Color(0xFF10B981),
-          ),
-          _KpiSpec(
-            'Total Deliveries',
-            '${data.summary.totalDeliveries}',
-            PhosphorIconsRegular.sparkle,
-            const Color(0xFF0D9488),
-          ),
-          _KpiSpec(
-            'Total Abortions',
-            '${data.summary.totalAbortions}',
-            PhosphorIconsRegular.prohibit,
-            const Color(0xFFEA580C),
-          ),
-        ], isDark),
+        _buildKpiGrid(_kpisForCurrentTab(), isDark),
         const SizedBox(height: 18),
         if (controller.groupByShed.value) ...[
           if (data.sheds.isEmpty)
             _buildEmptyState(isDark)
           else
-            ...data.sheds.map((shedGroup) {
-              final rows = shedGroup.rows
-                  .where((r) => controller.matchesSearch(
-                      r.tagId, r.calfName, r.cattleId, r.cowId))
-                  .toList();
-              if (rows.isEmpty) return const SizedBox.shrink();
-              return Padding(
+            for (final shed in data.sheds)
+              Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: _buildShedSectionCard(
-                  title: shedGroup.displayTitle,
-                  count: rows.length,
+                  title: shed.displayTitle,
+                  count: shed.rows.length,
                   isDark: isDark,
-                  child: _buildReproductionTable(context, rows, isDark),
+                  child: _buildReportTable(context, shed.rows),
                 ),
-              );
-            }),
-        ] else if (filteredRows.isEmpty)
+              ),
+        ] else if (data.rows.isEmpty)
           _buildEmptyState(isDark)
         else
           _buildTableContainer(
             isDark: isDark,
-            child: _buildReproductionTable(context, filteredRows, isDark),
+            child: _buildReportTable(context, data.rows),
           ),
       ],
     );
   }
 
-  Widget _buildReproductionTable(
-    BuildContext context,
-    List<ReproductionReportRow> rows,
-    bool isDark,
-  ) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: DataTable(
-        showCheckboxColumn: false,
-        headingRowHeight: 44,
-        dataRowMinHeight: 52,
-        dataRowMaxHeight: 68,
-        columnSpacing: 20,
-        columns: const [
-          DataColumn(label: Text('SL No')),
-          DataColumn(label: Text('Tag ID')),
-          DataColumn(label: Text('Name')),
-          DataColumn(label: Text('Type')),
-          DataColumn(label: Text('Shed')),
-          DataColumn(label: Text('Breeding Status')),
-          DataColumn(label: Text('Pregnant?')),
-          DataColumn(label: Text('Deliveries')),
-          DataColumn(label: Text('Abortions')),
-        ],
-        rows: rows.asMap().entries.map((entry) {
-          final idx = entry.key;
-          final r = entry.value;
-          final sl = r.slNo > 0 ? r.slNo : idx + 1;
-          return DataRow(
-            onSelectChanged: (_) =>
-                ReproductionCowDetailDialog.show(context, r),
+  List<_KpiSpec> _kpisForCurrentTab() {
+    const green = Color(0xFF10B981);
+    const teal = Color(0xFF0D9488);
+    const orange = Color(0xFFEA580C);
+    switch (controller.currentTabIndex.value) {
+      case 0:
+        final data = controller.reproductionReport.value!;
+        return [
+          _KpiSpec('Total Female Cows', '${data.totalCows}',
+              PhosphorIconsRegular.cow, AppColors.primary),
+          _KpiSpec('Currently Pregnant', '${data.summary.currentlyPregnant}',
+              PhosphorIconsRegular.heartStraight, green),
+          _KpiSpec('Total Deliveries', '${data.summary.totalDeliveries}',
+              PhosphorIconsRegular.sparkle, teal),
+          _KpiSpec('Total Abortions', '${data.summary.totalAbortions}',
+              PhosphorIconsRegular.prohibit, orange),
+        ];
+      case 1:
+        final data = controller.pregnantReport.value!;
+        return [
+          _KpiSpec('Total Pregnant Cows', '${data.totalCows}',
+              PhosphorIconsRegular.heartStraight, green),
+          _KpiSpec('Sheds Covered', '${data.sheds.length}',
+              PhosphorIconsRegular.barn, Colors.indigo),
+        ];
+      case 2:
+        final data = controller.deliveryReport.value!;
+        return [
+          _KpiSpec(
+              'Total Cows Delivered',
+              '${data.rows.where((r) => r.totalDeliveries > 0).length}',
+              PhosphorIconsRegular.cow, AppColors.primary),
+          _KpiSpec('Total Deliveries', '${data.totalDeliveries}',
+              PhosphorIconsRegular.sparkle, teal),
+        ];
+      default:
+        final data = controller.abortionReport.value!;
+        return [
+          _KpiSpec(
+              'Total Cows Affected',
+              '${data.rows.where((r) => r.totalAbortions > 0).length}',
+              PhosphorIconsRegular.cow, AppColors.primary),
+          _KpiSpec('Total Abortions', '${data.totalAbortions}',
+              PhosphorIconsRegular.prohibit, orange),
+        ];
+    }
+  }
+
+  Widget _buildReportTable(BuildContext context, List<ReportRowData> rows) {
+    // Read reactive state here: LayoutBuilder runs outside the parent Obx
+    final columns = controller.visibleColumns;
+    final arranged = arrangeRows(rows, controller.currentSort);
+    final table = DataTable(
+      showCheckboxColumn: false,
+      headingRowHeight: 44,
+      dataRowMinHeight: 48,
+      dataRowMaxHeight: 64,
+      columnSpacing: 20,
+      columns: [
+        for (final c in columns) DataColumn(label: _buildSortHeader(c)),
+      ],
+      rows: [
+        for (final r in arranged)
+          DataRow(
+            onSelectChanged: (_) {
+              final detail = r.row.detail;
+              if (detail != null) {
+                ReproductionCowDetailDialog.show(context, detail);
+              } else {
+                _openDetailForCowId(context, r.row.cowId);
+              }
+            },
             cells: [
-              DataCell(Text('$sl')),
-              DataCell(
-                Text(
-                  _dash(r.tagId),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                  ),
+              for (final c in columns)
+                DataCell(
+                  c.id == ReportColumn.srNoId
+                      ? Text('${r.srNo}')
+                      : _buildCell(c, r.row.cell(c.id).text),
                 ),
-              ),
-              DataCell(Text(_dash(r.calfName))),
-              DataCell(Text(_dash(r.type?.typeName ?? ''))),
-              DataCell(Text(_formatShed(r.shed))),
-              DataCell(Text(_dash(r.breedingStatus))),
-              DataCell(
-                r.pregnancy.isPregnant
-                    ? Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF10B981)
-                                  .withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: const Text(
-                              'Yes',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF10B981),
-                              ),
-                            ),
-                          ),
-                          if (r.pregnancy.pregTime.isNotEmpty ||
-                              r.pregnancy.expectedCalvingDate.isNotEmpty)
-                            Text(
-                              '${r.pregnancy.pregTime}${r.pregnancy.expectedCalvingDate.isNotEmpty ? ' • Exp: ${r.pregnancy.expectedCalvingDate}' : ''}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: isDark
-                                    ? AppColors.textSecondaryDark
-                                    : AppColors.textSecondaryLight,
-                              ),
-                            ),
-                        ],
-                      )
-                    : const Text('No'),
-              ),
-              DataCell(
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${r.delivery.totalDeliveries}',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    if (r.delivery.lastDeliveryDate.isNotEmpty)
-                      Text(
-                        'Last: ${r.delivery.lastDeliveryDate}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: isDark
-                              ? AppColors.textSecondaryDark
-                              : AppColors.textSecondaryLight,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              DataCell(
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${r.abortion.totalAbortions}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: r.abortion.totalAbortions > 0
-                            ? const Color(0xFFEA580C)
-                            : null,
-                      ),
-                    ),
-                    if (r.abortion.lastAbortionDate.isNotEmpty)
-                      Text(
-                        'Last: ${r.abortion.lastAbortionDate}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: isDark
-                              ? AppColors.textSecondaryDark
-                              : AppColors.textSecondaryLight,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
             ],
-          );
-        }).toList(),
+          ),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: constraints.maxWidth),
+          child: table,
+        ),
       ),
     );
   }
 
-  // ===========================================================================
-  // TAB 2: PREGNANCY REPORT (Existing /api/v1/cows/pregnant-report)
-  // ===========================================================================
-  Widget _buildPregnancyTab(BuildContext context, bool isDark) {
-    final data = controller.pregnantReport.value;
-    if (data == null) return _buildEmptyState(isDark);
-
-    final filteredRows = data.rows
-        .where((r) => controller.matchesSearch(
-            r.tagId, r.calfName, r.cattleId, r.cowId))
-        .toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildKpiGrid([
-          _KpiSpec(
-            'Total Pregnant Cows',
-            '${data.totalCows}',
-            PhosphorIconsRegular.heartStraight,
-            const Color(0xFF10B981),
-          ),
-          _KpiSpec(
-            'Sheds Covered',
-            '${data.sheds.length}',
-            PhosphorIconsRegular.barn,
-            Colors.indigo,
-          ),
-        ], isDark),
-        const SizedBox(height: 18),
-        if (controller.groupByShed.value) ...[
-          if (data.sheds.isEmpty)
-            _buildEmptyState(isDark)
-          else
-            ...data.sheds.map((shedGroup) {
-              final rows = shedGroup.rows
-                  .where((r) => controller.matchesSearch(
-                      r.tagId, r.calfName, r.cattleId, r.cowId))
-                  .toList();
-              if (rows.isEmpty) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: _buildShedSectionCard(
-                  title: shedGroup.displayTitle,
-                  count: rows.length,
-                  isDark: isDark,
-                  child: _buildPregnancyTable(context, rows),
-                ),
-              );
-            }),
-        ] else if (filteredRows.isEmpty)
-          _buildEmptyState(isDark)
-        else
-          _buildTableContainer(
-            isDark: isDark,
-            child: _buildPregnancyTable(context, filteredRows),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildPregnancyTable(
-    BuildContext context,
-    List<CowPregnantReportRow> rows,
-  ) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: DataTable(
-        showCheckboxColumn: false,
-        headingRowHeight: 44,
-        dataRowMinHeight: 48,
-        dataRowMaxHeight: 60,
-        columnSpacing: 22,
-        columns: const [
-          DataColumn(label: Text('SL No')),
-          DataColumn(label: Text('Tag ID')),
-          DataColumn(label: Text('Name')),
-          DataColumn(label: Text('Type')),
-          DataColumn(label: Text('Shed')),
-          DataColumn(label: Text('Breeding Status')),
-          DataColumn(label: Text('Preg Date')),
-          DataColumn(label: Text('Preg Time')),
-        ],
-        rows: rows.asMap().entries.map((entry) {
-          final idx = entry.key;
-          final r = entry.value;
-          final sl = r.slNo > 0 ? r.slNo : idx + 1;
-          return DataRow(
-            onSelectChanged: (_) => _openDetailForCowId(context, r.cowId),
-            cells: [
-              DataCell(Text('$sl')),
-              DataCell(
-                Text(
-                  _dash(r.tagId),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                  ),
-                ),
+  Widget _buildSortHeader(ReportColumn column) {
+    final sort = controller.currentSort;
+    final isSorted = sort?.columnId == column.id;
+    final ascending = isSorted && sort!.ascending;
+    return Tooltip(
+      message: ascending ? 'Sort descending' : 'Sort ascending',
+      child: InkWell(
+        onTap: () => controller.toggleSort(column.id),
+        borderRadius: BorderRadius.circular(6),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(column.label),
+              const SizedBox(width: 4),
+              Icon(
+                !isSorted
+                    ? Icons.unfold_more_rounded
+                    : ascending
+                        ? Icons.arrow_upward_rounded
+                        : Icons.arrow_downward_rounded,
+                size: 16,
+                color: isSorted ? AppColors.primary : Colors.grey,
               ),
-              DataCell(Text(_dash(r.calfName))),
-              DataCell(Text(_dash(r.type?.typeName ?? ''))),
-              DataCell(Text(_formatShed(r.shed))),
-              DataCell(Text(_dash(r.breedingStatus))),
-              DataCell(Text(_dash(r.pregDate))),
-              DataCell(Text(_dash(r.pregTime))),
             ],
-          );
-        }).toList(),
+          ),
+        ),
       ),
     );
   }
 
-  // ===========================================================================
-  // TAB 3: DELIVERY REPORT
-  // ===========================================================================
-  Widget _buildDeliveryTab(BuildContext context, bool isDark) {
-    final data = controller.deliveryReport.value;
-    if (data == null) return _buildEmptyState(isDark);
-
-    final filteredRows = data.rows
-        .where((r) => controller.matchesSearch(
-            r.tagId, r.calfName, r.cattleId, r.cowId))
-        .toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildKpiGrid([
-          _KpiSpec(
-            'Total Cows Delivered',
-            '${data.totalCows}',
-            PhosphorIconsRegular.cow,
-            AppColors.primary,
-          ),
-          _KpiSpec(
-            'Total Deliveries',
-            '${data.totalDeliveries}',
-            PhosphorIconsRegular.sparkle,
-            const Color(0xFF0D9488),
-          ),
-        ], isDark),
-        const SizedBox(height: 18),
-        if (controller.groupByShed.value) ...[
-          if (data.sheds.isEmpty)
-            _buildEmptyState(isDark)
-          else
-            ...data.sheds.map((shedGroup) {
-              final rows = shedGroup.rows
-                  .where((r) => controller.matchesSearch(
-                      r.tagId, r.calfName, r.cattleId, r.cowId))
-                  .toList();
-              if (rows.isEmpty) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: _buildShedSectionCard(
-                  title: shedGroup.displayTitle,
-                  count: rows.length,
-                  isDark: isDark,
-                  child: _buildDeliveryTable(context, rows),
-                ),
-              );
-            }),
-        ] else if (filteredRows.isEmpty)
-          _buildEmptyState(isDark)
-        else
-          _buildTableContainer(
-            isDark: isDark,
-            child: _buildDeliveryTable(context, filteredRows),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildDeliveryTable(
-    BuildContext context,
-    List<DeliveryReportRow> rows,
-  ) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: DataTable(
-        showCheckboxColumn: false,
-        headingRowHeight: 44,
-        dataRowMinHeight: 50,
-        dataRowMaxHeight: 68,
-        columnSpacing: 20,
-        columns: const [
-          DataColumn(label: Text('SL No')),
-          DataColumn(label: Text('Tag ID')),
-          DataColumn(label: Text('Name')),
-          DataColumn(label: Text('Type')),
-          DataColumn(label: Text('Shed')),
-          DataColumn(label: Text('Breeding Status')),
-          DataColumn(label: Text('Last Delivery Date')),
-          DataColumn(label: Text('Delivery Time')),
-          DataColumn(label: Text('Deliveries')),
-          DataColumn(label: Text('Calves')),
-        ],
-        rows: rows.asMap().entries.map((entry) {
-          final idx = entry.key;
-          final r = entry.value;
-          final sl = r.slNo > 0 ? r.slNo : idx + 1;
-          final calvesSummary = r.calves.isEmpty
-              ? '—'
-              : r.calves
-                  .map((c) =>
-                      '${c.tagId.isNotEmpty ? c.tagId : c.calfName} (${c.gender.isNotEmpty ? c.gender : '?'})')
-                  .join(', ');
-
-          return DataRow(
-            onSelectChanged: (_) => _openDetailForCowId(context, r.cowId),
-            cells: [
-              DataCell(Text('$sl')),
-              DataCell(
-                Text(
-                  _dash(r.tagId),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
-              DataCell(Text(_dash(r.calfName))),
-              DataCell(Text(_dash(r.type?.typeName ?? ''))),
-              DataCell(Text(_formatShed(r.shed))),
-              DataCell(Text(_dash(r.breedingStatus))),
-              DataCell(Text(_dash(r.lastDeliveryDate))),
-              DataCell(Text(_dash(r.deliveryTime))),
-              DataCell(
-                Text(
-                  '${r.totalDeliveries}',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-              DataCell(
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 220),
-                  child: Text(
-                    calvesSummary,
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 2,
-                  ),
-                ),
-              ),
-            ],
-          );
-        }).toList(),
+  Widget _buildCell(ReportColumn column, String text) {
+    const orange = Color(0xFFEA580C);
+    TextStyle? style;
+    if (column.id == ReportColumn.cowId.id) {
+      style = const TextStyle(
+        fontWeight: FontWeight.w700,
+        color: AppColors.primary,
+      );
+    } else if (column.id == ReportColumn.pregnant.id && text == 'Yes') {
+      style = const TextStyle(
+        fontWeight: FontWeight.w700,
+        color: Color(0xFF10B981),
+      );
+    } else if (column.id == ReportColumn.abortionDate.id ||
+        (column.id == ReportColumn.abortions.id && text != '0')) {
+      style = const TextStyle(fontWeight: FontWeight.w600, color: orange);
+    }
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 220),
+      child: Text(
+        text.isEmpty ? '—' : text,
+        style: style,
+        overflow: TextOverflow.ellipsis,
+        maxLines: 2,
       ),
     );
   }
 
-  // ===========================================================================
-  // TAB 4: ABORTION REPORT
-  // ===========================================================================
-  Widget _buildAbortionTab(BuildContext context, bool isDark) {
-    final data = controller.abortionReport.value;
-    if (data == null) return _buildEmptyState(isDark);
-
-    final filteredRows = data.rows
-        .where((r) => controller.matchesSearch(
-            r.tagId, r.calfName, r.cattleId, r.cowId))
-        .toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildKpiGrid([
-          _KpiSpec(
-            'Total Cows Affected',
-            '${data.totalCows}',
-            PhosphorIconsRegular.cow,
-            AppColors.primary,
+  Widget _buildColumnsMenu() {
+    final tab = controller.currentTab;
+    final visible = controller.visibleColumns.map((c) => c.id).toSet();
+    return MenuAnchor(
+      key: ValueKey('columns_${tab.key}'),
+      menuChildren: [
+        for (final c in tab.columns)
+          CheckboxMenuButton(
+            value: visible.contains(c.id),
+            closeOnActivate: false,
+            // At least one column has to stay
+            onChanged: visible.length == 1 && visible.contains(c.id)
+                ? null
+                : (_) => controller.toggleColumn(c.id),
+            child: Text(c.label),
           ),
-          _KpiSpec(
-            'Total Abortions',
-            '${data.totalAbortions}',
-            PhosphorIconsRegular.prohibit,
-            const Color(0xFFEA580C),
+        const Divider(height: 1),
+        MenuItemButton(
+          closeOnActivate: false,
+          leadingIcon: const Icon(
+            PhosphorIconsRegular.arrowCounterClockwise,
+            size: 16,
           ),
-        ], isDark),
-        const SizedBox(height: 18),
-        if (controller.groupByShed.value) ...[
-          if (data.sheds.isEmpty)
-            _buildEmptyState(isDark)
-          else
-            ...data.sheds.map((shedGroup) {
-              final rows = shedGroup.rows
-                  .where((r) => controller.matchesSearch(
-                      r.tagId, r.calfName, r.cattleId, r.cowId))
-                  .toList();
-              if (rows.isEmpty) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: _buildShedSectionCard(
-                  title: shedGroup.displayTitle,
-                  count: rows.length,
-                  isDark: isDark,
-                  child: _buildAbortionTable(context, rows),
-                ),
-              );
-            }),
-        ] else if (filteredRows.isEmpty)
-          _buildEmptyState(isDark)
-        else
-          _buildTableContainer(
-            isDark: isDark,
-            child: _buildAbortionTable(context, filteredRows),
-          ),
+          onPressed: controller.resetColumns,
+          child: const Text('Default columns'),
+        ),
       ],
-    );
-  }
-
-  Widget _buildAbortionTable(
-    BuildContext context,
-    List<AbortionReportRow> rows,
-  ) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: DataTable(
-        showCheckboxColumn: false,
-        headingRowHeight: 44,
-        dataRowMinHeight: 50,
-        dataRowMaxHeight: 68,
-        columnSpacing: 20,
-        columns: const [
-          DataColumn(label: Text('SL No')),
-          DataColumn(label: Text('Tag ID')),
-          DataColumn(label: Text('Name')),
-          DataColumn(label: Text('Type')),
-          DataColumn(label: Text('Shed')),
-          DataColumn(label: Text('Breeding Status')),
-          DataColumn(label: Text('Last Abortion Date')),
-          DataColumn(label: Text('Reason')),
-          DataColumn(label: Text('Abortions')),
-        ],
-        rows: rows.asMap().entries.map((entry) {
-          final idx = entry.key;
-          final r = entry.value;
-          final sl = r.slNo > 0 ? r.slNo : idx + 1;
-          return DataRow(
-            onSelectChanged: (_) => _openDetailForCowId(context, r.cowId),
-            cells: [
-              DataCell(Text('$sl')),
-              DataCell(
-                Text(
-                  _dash(r.tagId),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
-              DataCell(Text(_dash(r.calfName))),
-              DataCell(Text(_dash(r.type?.typeName ?? ''))),
-              DataCell(Text(_formatShed(r.shed))),
-              DataCell(Text(_dash(r.breedingStatus))),
-              DataCell(
-                Text(
-                  _dash(r.lastAbortionDate),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFFEA580C),
-                  ),
-                ),
-              ),
-              DataCell(
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 220),
-                  child: Text(
-                    _dash(r.lastAbortionReason),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 2,
-                  ),
-                ),
-              ),
-              DataCell(
-                Text(
-                  '${r.totalAbortions}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFEA580C),
-                  ),
-                ),
-              ),
-            ],
-          );
-        }).toList(),
+      builder: (context, menu, _) => OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+        icon: const Icon(PhosphorIconsRegular.columns, size: 17),
+        label: Text('Columns (${visible.length}/${tab.columns.length})'),
       ),
     );
   }
@@ -1415,18 +1062,6 @@ class CowReproductionReportScreen
         ],
       ),
     );
-  }
-
-  static String _dash(String val) => val.trim().isEmpty ? '—' : val.trim();
-
-  static String _formatShed(CowReportShedInfo? shed) {
-    if (shed == null) return '—';
-    if (shed.shedNumber.isNotEmpty && shed.shedName.isNotEmpty) {
-      return 'Shed ${shed.shedNumber} (${shed.shedName})';
-    }
-    if (shed.shedNumber.isNotEmpty) return 'Shed ${shed.shedNumber}';
-    if (shed.shedName.isNotEmpty) return shed.shedName;
-    return '—';
   }
 }
 

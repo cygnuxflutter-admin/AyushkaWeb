@@ -13,9 +13,8 @@ import '../../data/models/cow_heat_model.dart';
 import '../../data/models/cow_mating_model.dart';
 import '../../data/services/api_service.dart';
 import '../../data/services/gaushala_session_service.dart';
+import '../../data/services/session_manager.dart';
 import '../../data/services/storage_service.dart';
-import '../cow/cow_controller.dart';
-import '../../routes/app_routes.dart';
 
 /// Controller managing Cattle Farm dashboard state, real-time alerts, and inline quick actions.
 class DashboardController extends GetxController {
@@ -1046,14 +1045,5 @@ class DashboardController extends GetxController {
     }
   }
 
-  Future<void> logout() async {
-    CowController.clearCache();
-    if (Get.isRegistered<GaushalaSessionService>()) {
-      Get.find<GaushalaSessionService>().clearSession();
-    }
-    await _storageService.removeSelectedGaushalaId();
-    await _storageService.removeToken();
-    await _storageService.removeUser();
-    Get.offAllNamed(AppRoutes.auth);
-  }
+  Future<void> logout() => SessionManager.logout();
 }

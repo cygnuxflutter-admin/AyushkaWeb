@@ -9,8 +9,10 @@ import '../../data/models/shed_model.dart';
 import '../../data/models/user_model.dart';
 import '../../data/services/api_service.dart';
 import '../../data/services/gaushala_session_service.dart';
+import '../../data/services/session_manager.dart';
 import '../../data/services/storage_service.dart';
-import '../../routes/app_routes.dart';
+import 'cow_reproduction_report_pdf_exporter.dart';
+import 'reproduction_report_table.dart';
 
 /// Controller for Female Cow Reproduction Reports (All-in-One, Pregnancy, Delivery, Abortion).
 class CowReproductionReportController extends GetxController {
@@ -40,10 +42,7 @@ class CowReproductionReportController extends GetxController {
 
   void toggleSidebar() => isSidebarCollapsed.toggle();
 
-  void logout() async {
-    await _storageService.clearAll();
-    Get.offAllNamed(AppRoutes.auth);
-  }
+  Future<void> logout() => SessionManager.logout();
 
   // ---------------------------------------------------------------------------
   // FILTER STATE
@@ -97,6 +96,7 @@ class CowReproductionReportController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _loadSavedColumns();
     loadFiltersAndCurrentReport();
 
     _gaushalaWorker = ever(_gaushalaService.selectedGaushala, (_) {
@@ -272,6 +272,148 @@ class CowReproductionReportController extends GetxController {
       isExporting.value = false;
     }
   }
+
+  /// Download the current tab as a PDF: visible columns, current sort and cow
+  /// search. Cows without a delivery / abortion are left out of those reports.
+  Future<void> exportPdf() async {
+    if (isExporting.value || isLoading.value) return;
+
+    final tab = currentTab;
+    final columns = visibleColumns;
+    // After a failed load, the tab still holds data for older filters.
+    final data = errorMessage.value.isEmpty
+        ? currentReportData?.where((r) => r.hasRecord && matchesRow(r))
+        : null;
+    if (data == null || (data.sheds.isEmpty && data.rows.isEmpty)) {
+      CustomSnackbar.showWarning(
+        title: 'No Data to Export',
+        message: 'There are no records for the selected filters to export.',
+      );
+      return;
+    }
+    if (columns.length > CowReproductionReportPdfExporter.maxColumns) {
+      CustomSnackbar.showWarning(
+        title: 'Too Many Columns',
+        message:
+            'Select up to ${CowReproductionReportPdfExporter.maxColumns} columns so the A4 PDF stays readable.',
+      );
+      return;
+    }
+
+    isExporting.value = true;
+    try {
+      await CowReproductionReportPdfExporter.exportToPdf(
+        tab: tab,
+        data: data,
+        columns: columns,
+        sort: currentSort,
+        selectedIsMilking: selectedIsMilking.value,
+        selectedIsPregnant: selectedIsPregnant.value,
+        selectedShedLabel: selectedShedNumber.value,
+        startDate: startDate.value,
+        endDate: endDate.value,
+      );
+      CustomSnackbar.showSuccess(
+        title: 'PDF Downloaded',
+        message: '${tab.title} (.pdf) exported to your downloads.',
+      );
+    } catch (e) {
+      CustomSnackbar.showError(
+        title: 'Export Failed',
+        message: 'Could not generate PDF report: $e',
+      );
+    } finally {
+      isExporting.value = false;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // COLUMNS & SORTING (per tab)
+  // ---------------------------------------------------------------------------
+  /// Visible column ids by tab key. The choice is remembered on this device.
+  final RxMap<String, List<String>> _visibleColumnIds =
+      <String, List<String>>{}.obs;
+  final RxMap<String, ReportSort?> _sorts = <String, ReportSort?>{
+    for (final tab in ReportTab.all) tab.key: tab.defaultSort,
+  }.obs;
+
+  ReportTab get currentTab => ReportTab.all[currentTabIndex.value];
+  ReportSort? get currentSort => _sorts[currentTab.key];
+
+  List<ReportColumn> get visibleColumns {
+    final tab = currentTab;
+    final ids = _visibleColumnIds[tab.key] ?? tab.defaultColumnIds;
+    return tab.columns.where((c) => ids.contains(c.id)).toList();
+  }
+
+  void _loadSavedColumns() {
+    for (final tab in ReportTab.all) {
+      final saved = _storageService.getReportColumns(tab.key);
+      // The date columns were replaced by elapsed time. Ignore other ids that
+      // no longer exist.
+      const renamed = {
+        'deliveryDate': 'deliveryTime',
+        'pregnantDate': 'pregnantTime',
+      };
+      final valid = saved
+          ?.map((id) => renamed[id] ?? id)
+          .where((id) => tab.columns.any((c) => c.id == id))
+          .toSet()
+          .toList();
+      if (valid != null && valid.isNotEmpty) _visibleColumnIds[tab.key] = valid;
+    }
+  }
+
+  void _setVisibleColumns(List<String> ids) {
+    final key = currentTab.key;
+    _visibleColumnIds[key] = ids;
+    _storageService.saveReportColumns(key, ids);
+    // Don't keep sorting by a column the user can no longer see
+    if (!ids.contains(_sorts[key]?.columnId)) _sorts[key] = null;
+  }
+
+  /// Shows or hides a column. The last visible column cannot be hidden.
+  void toggleColumn(String columnId) {
+    final ids = visibleColumns.map((c) => c.id).toList();
+    if (!ids.remove(columnId)) ids.add(columnId);
+    if (ids.isNotEmpty) _setVisibleColumns(ids);
+  }
+
+  void resetColumns() {
+    final tab = currentTab;
+    _setVisibleColumns(tab.defaultColumnIds);
+    _sorts[tab.key] = tab.defaultSort;
+  }
+
+  /// Sorts ascending first, then flips on each further call.
+  void toggleSort(String columnId) {
+    final sort = currentSort;
+    _sorts[currentTab.key] = ReportSort(
+      columnId,
+      ascending: sort?.columnId != columnId || !sort!.ascending,
+    );
+  }
+
+  /// Data of the current tab, or null if it has not been loaded.
+  ReportData? get currentReportData {
+    switch (currentTabIndex.value) {
+      case 0:
+        final r = reproductionReport.value;
+        return r == null ? null : ReportData.reproduction(r);
+      case 1:
+        final r = pregnantReport.value;
+        return r == null ? null : ReportData.pregnancy(r);
+      case 2:
+        final r = deliveryReport.value;
+        return r == null ? null : ReportData.delivery(r);
+      default:
+        final r = abortionReport.value;
+        return r == null ? null : ReportData.abortion(r);
+    }
+  }
+
+  bool matchesRow(ReportRowData r) =>
+      matchesSearch(r.tagId, r.calfName, r.cattleId, r.cowId);
 
   // ---------------------------------------------------------------------------
   // FILTER ACTIONS
