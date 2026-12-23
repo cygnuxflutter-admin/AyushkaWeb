@@ -174,7 +174,11 @@ class GaushalaSessionService extends GetxService {
   /// Strictly guarantees the user's login gaushala is default and preserved on refresh.
   Future<void> initSession({UserModel? user, bool isLogin = false}) async {
     final activeUser = user ?? currentUser;
-    await fetchGaushalas();
+    if (isLogin) {
+      // Never reuse the previous user's list, even if the request below fails
+      _allGaushalas.clear();
+    }
+    await fetchGaushalas(forceReload: isLogin);
 
     GaushalaModel? target;
 
@@ -203,6 +207,8 @@ class GaushalaSessionService extends GetxService {
         );
         await _storageService.saveUser(updatedUser);
       }
+    } else if (isLogin) {
+      selectedGaushala.value = null;
     }
 
     _syncGaushalaList();
@@ -243,9 +249,10 @@ class GaushalaSessionService extends GetxService {
     }
   }
 
-  /// Clear session on logout
+  /// Clear session on logout.
+  /// [selectedGaushala] is reset by [initSession] on the next login instead of
+  /// here: changing it notifies screens, which would refetch while signed out.
   void clearSession() {
-    selectedGaushala.value = null;
     _allGaushalas.clear();
     gaushalas.clear();
     _storageService.removeSelectedGaushalaId();

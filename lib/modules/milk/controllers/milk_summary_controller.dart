@@ -3,10 +3,10 @@ import 'package:intl/intl.dart';
 
 import 'package:ayushka/app/core/widgets/custom_snackbar.dart';
 import 'package:ayushka/app/data/services/gaushala_session_service.dart';
+import 'package:ayushka/app/data/services/session_manager.dart';
 import 'package:ayushka/app/data/services/storage_service.dart';
 import 'package:ayushka/app/data/models/shed_model.dart';
 import 'package:ayushka/app/data/models/user_model.dart';
-import 'package:ayushka/app/routes/app_routes.dart';
 import '../models/milk_matrix_model.dart';
 import '../services/milk_api_service.dart';
 import '../utils/milk_matrix_pdf_exporter.dart';
@@ -595,8 +595,5 @@ class MilkSummaryController extends GetxController {
     isSidebarCollapsed.value = !isSidebarCollapsed.value;
   }
 
-  void logout() async {
-    await _storageService.clearAll();
-    Get.offAllNamed(AppRoutes.auth);
-  }
+  Future<void> logout() => SessionManager.logout();
 }

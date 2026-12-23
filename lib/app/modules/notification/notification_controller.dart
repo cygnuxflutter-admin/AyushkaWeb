@@ -5,6 +5,7 @@ import '../../core/widgets/custom_snackbar.dart';
 import '../../data/models/notification_model.dart';
 import '../../data/services/api_service.dart';
 import '../../data/services/gaushala_session_service.dart';
+import '../../data/services/session_manager.dart';
 import '../../data/services/storage_service.dart';
 import '../../routes/app_routes.dart';
 
@@ -58,6 +59,11 @@ class NotificationController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    SessionManager.registerCache('notifications', () {
+      notifications.clear();
+      farmWarningAlerts.clear();
+      unreadCount.value = 0;
+    });
     if (_storageService.hasToken) {
       fetchUnreadCount();
       fetchNotifications(isSilent: true);

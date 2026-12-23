@@ -6,6 +6,7 @@ import '../../data/services/gaushala_session_service.dart';
 import '../../data/services/permission_service.dart';
 import '../../data/services/storage_service.dart';
 import '../cow/cow_controller.dart';
+import '../notification/notification_controller.dart';
 import '../../routes/app_routes.dart';
 
 /// Controller handling login authentication and validation with default autofill.
@@ -135,6 +136,11 @@ class AuthController extends GetxController {
         } else {
           final pService = Get.put(PermissionService(), permanent: true);
           await pService.initPermissions();
+        }
+
+        // Reload notifications, which outlive the previous user's session
+        if (Get.isRegistered<NotificationController>()) {
+          Get.find<NotificationController>().fetchNotifications(isSilent: true);
         }
 
         // Clear in-memory cache so fresh data loads for this user session

@@ -197,6 +197,9 @@ class CowPregnantReportRow {
   final String pregDate;
   final String pregTime;
 
+  /// Vetar: number of deliveries.
+  final int totalDeliveries;
+
   const CowPregnantReportRow({
     this.slNo = 0,
     this.cowId = '',
@@ -208,6 +211,7 @@ class CowPregnantReportRow {
     this.breedingStatus = '',
     this.pregDate = '',
     this.pregTime = '',
+    this.totalDeliveries = 0,
   });
 
   factory CowPregnantReportRow.fromJson(Map<String, dynamic> json) {
@@ -230,25 +234,9 @@ class CowPregnantReportRow {
       breedingStatus: json['breedingStatus']?.toString() ?? '',
       pregDate: json['pregDate']?.toString() ?? '',
       pregTime: json['pregTime']?.toString() ?? '',
+      totalDeliveries: _toInt(json['totalDeliveries']),
     );
   }
-
-  String get displayCattleId {
-    if (cattleId.trim().isNotEmpty) return cattleId.trim();
-    if (tagId.trim().isNotEmpty) return tagId.trim();
-    return '-';
-  }
-
-  String get displayPregTime =>
-      pregTime.trim().isNotEmpty ? pregTime.trim() : '-';
-
-  String get displayTypeName =>
-      (type != null && type!.typeName.trim().isNotEmpty)
-          ? type!.typeName.trim()
-          : '-';
-
-  String get displayPregDate =>
-      pregDate.trim().isNotEmpty ? pregDate.trim() : '-';
 }
 
 int _toInt(dynamic val) {

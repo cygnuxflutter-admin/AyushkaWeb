@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+import '../../core/utils/date_parser.dart';
 import '../../core/values/app_colors.dart';
 
 /// Categories supported for Veterinary / Medical Items
@@ -708,12 +709,6 @@ class MedicalTransactionModel {
       return double.tryParse(val.toString()) ?? def;
     }
 
-    DateTime? parseDate(dynamic val) {
-      if (val is DateTime) return val;
-      if (val != null) return DateTime.tryParse(val.toString());
-      return null;
-    }
-
     String? gId;
     String? gName;
     if (json['gaushalaId'] != null) {
@@ -821,8 +816,8 @@ class MedicalTransactionModel {
       recordedByName: (json['recordedBy'] is Map ? (json['recordedBy'] as Map)['name'] : json['recordedByName'])?.toString(),
       stockBefore: parseNum(json['stockBefore']),
       stockAfter: parseNum(json['stockAfter']),
-      transactionDate: parseDate(json['transactionDate'] ?? json['createdAt']),
-      createdAt: parseDate(json['createdAt']),
+      transactionDate: parseApiDate(json['transactionDate'] ?? json['createdAt']),
+      createdAt: parseApiDate(json['createdAt']),
     );
   }
 
@@ -854,7 +849,7 @@ class MedicalTransactionModel {
       if (recordedByName != null) 'recordedByName': recordedByName,
       'stockBefore': stockBefore,
       'stockAfter': stockAfter,
-      if (transactionDate != null) 'transactionDate': transactionDate!.toIso8601String(),
+      if (transactionDate != null) 'transactionDate': transactionDate!.toUtc().toIso8601String(),
       if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
     };
   }
@@ -975,7 +970,7 @@ class MedicalStockInwardRequest {
       'reason': reason.trim(),
       'supplierOrDonorName': supplierOrDonorName.trim(),
       'billOrReceiptNo': billOrReceiptNo.trim(),
-      if (transactionDate != null) 'transactionDate': transactionDate!.toIso8601String(),
+      if (transactionDate != null) 'transactionDate': transactionDate!.toUtc().toIso8601String(),
       'batches': batches.map((b) => b.toJson()).toList(),
     };
   }
@@ -1041,7 +1036,7 @@ class MedicalStockOutwardRequest {
     if (doctorName != null && doctorName!.trim().isNotEmpty) map['doctorName'] = doctorName!.trim();
     if (prescribedFor != null && prescribedFor!.trim().isNotEmpty) map['prescribedFor'] = prescribedFor!.trim();
     if (notes != null && notes!.trim().isNotEmpty) map['notes'] = notes!.trim();
-    if (transactionDate != null) map['transactionDate'] = transactionDate!.toIso8601String();
+    if (transactionDate != null) map['transactionDate'] = transactionDate!.toUtc().toIso8601String();
     if (batches != null && batches!.isNotEmpty) {
       map['batches'] = batches!.map((b) => b.toJson()).toList();
       map['deductedBatches'] = batches!.map((b) => b.toJson()).toList();

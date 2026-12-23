@@ -19,8 +19,8 @@ import '../../data/models/worker_model.dart';
 import '../../data/services/api_service.dart';
 import '../../data/services/gaushala_session_service.dart';
 import '../../data/services/permission_service.dart';
+import '../../data/services/session_manager.dart';
 import '../../data/services/storage_service.dart';
-import '../../routes/app_routes.dart';
 import 'department_controller.dart';
 import 'views/add_worker_screen.dart';
 import 'views/edit_worker_screen.dart';
@@ -161,11 +161,7 @@ class WorkerController extends GetxController {
     isSidebarCollapsed.value = !isSidebarCollapsed.value;
   }
 
-  Future<void> logout() async {
-    await _storageService.removeToken();
-    await _storageService.removeUser();
-    Get.offAllNamed(AppRoutes.auth);
-  }
+  Future<void> logout() => SessionManager.logout();
 
   Future<void> loadInitialData(String gaushalaId) async {
     await Future.wait([

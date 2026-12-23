@@ -9,6 +9,7 @@ import '../../core/widgets/custom_text_field.dart';
 import '../../data/models/module_model.dart';
 import '../../data/models/user_model.dart';
 import '../../data/services/api_service.dart';
+import '../../data/services/session_manager.dart';
 import '../../data/services/storage_service.dart';
 import '../../routes/app_routes.dart';
 import '../../core/widgets/adaptive_dialog_frame.dart';
@@ -112,6 +113,7 @@ class ModuleController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    SessionManager.registerCache('module', _cachedModules.clear);
     _loadUser();
 
     // Verify admin privileges
@@ -148,12 +150,7 @@ class ModuleController extends GetxController {
     isSidebarCollapsed.value = !isSidebarCollapsed.value;
   }
 
-  Future<void> logout() async {
-    _cachedModules.clear();
-    await _storageService.removeToken();
-    await _storageService.removeUser();
-    Get.offAllNamed(AppRoutes.auth);
-  }
+  Future<void> logout() => SessionManager.logout();
 
   // ---------------------------------------------------------------------------
   // API ACTIONS

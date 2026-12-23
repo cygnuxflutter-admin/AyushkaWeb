@@ -1,3 +1,5 @@
+import '../../core/utils/date_parser.dart';
+
 /// Model representing a Farm Worker in Ayushka Admin Portal.
 class WorkerModel {
   final String id;
@@ -112,12 +114,12 @@ class WorkerModel {
       departmentName: dName,
       departmentCode: dCode,
       name: (json['name'] ?? json['workerName'])?.toString() ?? '',
-      joiningDate: json['joiningDate'] != null ? DateTime.tryParse(json['joiningDate'].toString()) : null,
-      leavingDate: json['leavingDate'] != null ? DateTime.tryParse(json['leavingDate'].toString()) : null,
+      joiningDate: parseApiDate(json['joiningDate']),
+      leavingDate: parseApiDate(json['leavingDate']),
       isActive: json['isActive'] as bool? ?? (json['status'] == 'active' || json['status'] == true),
       isDelete: json['isDelete'] as bool? ?? false,
-      createdAt: json['createdAt'] != null ? DateTime.tryParse(json['createdAt'].toString()) : null,
-      updatedAt: json['updatedAt'] != null ? DateTime.tryParse(json['updatedAt'].toString()) : null,
+      createdAt: parseApiDate(json['createdAt']),
+      updatedAt: parseApiDate(json['updatedAt']),
     );
   }
 

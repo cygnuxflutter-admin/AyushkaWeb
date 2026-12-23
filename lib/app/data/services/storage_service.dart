@@ -160,6 +160,17 @@ class StorageService extends GetxService {
   bool get isDarkMode => _prefs.getBool(AppConstants.keyIsDarkMode) ?? false;
 
   // -------------------------------------------------------------
+  // REPORT COLUMN PREFERENCES
+  // -------------------------------------------------------------
+  Future<bool> saveReportColumns(String reportKey, List<String> columnIds) async {
+    return await _prefs.setStringList('report_columns_$reportKey', columnIds);
+  }
+
+  List<String>? getReportColumns(String reportKey) {
+    return _prefs.getStringList('report_columns_$reportKey');
+  }
+
+  // -------------------------------------------------------------
   // CLEAR ALL DATA
   // -------------------------------------------------------------
   Future<bool> clearAll() async {

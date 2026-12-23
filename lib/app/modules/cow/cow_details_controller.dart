@@ -12,6 +12,7 @@ import '../../data/models/cow_reproduction_report_models.dart';
 import '../../data/models/user_model.dart';
 import '../../data/services/api_service.dart';
 import '../../data/services/permission_service.dart';
+import '../../data/services/session_manager.dart';
 import '../../data/services/storage_service.dart';
 import '../../routes/app_routes.dart';
 import '../mating/dialogs/direct_calving_dialog.dart';
@@ -152,11 +153,7 @@ class CowDetailsController extends GetxController {
     isSidebarCollapsed.toggle();
   }
 
-  void logout() {
-    _storageService.removeToken();
-    _storageService.removeUser();
-    Get.offAllNamed(AppRoutes.auth);
-  }
+  Future<void> logout() => SessionManager.logout();
 
   void copyToClipboard(String text, String label) {
     if (text.isEmpty) return;

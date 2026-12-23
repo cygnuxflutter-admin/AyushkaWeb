@@ -143,7 +143,11 @@ class DeliveryReportRow {
   final CowReportTypeInfo? type;
   final CowReportShedInfo? shed;
   final String breedingStatus;
+  /// Deliveries inside the selected date range.
   final int totalDeliveries;
+
+  /// All deliveries of the cow, whatever the date range.
+  final int vetar;
   final String lastDeliveryDate;
   final String deliveryTime;
   final List<DeliveryEventItem> deliveries;
@@ -159,6 +163,7 @@ class DeliveryReportRow {
     this.shed,
     this.breedingStatus = '',
     this.totalDeliveries = 0,
+    this.vetar = 0,
     this.lastDeliveryDate = '',
     this.deliveryTime = '',
     this.deliveries = const [],
@@ -180,6 +185,7 @@ class DeliveryReportRow {
           : null,
       breedingStatus: _str(json['breedingStatus']),
       totalDeliveries: _parseInt(json['totalDeliveries']),
+      vetar: _parseInt(json['vetar'] ?? json['totalDeliveries']),
       lastDeliveryDate: _str(json['lastDeliveryDate']),
       deliveryTime: _str(json['deliveryTime']),
       deliveries: _parseList(json['deliveries'], DeliveryEventItem.fromJson),
@@ -572,6 +578,9 @@ class ReproductionPregnancyInfo {
   final String pdDate;
   final String expectedCalvingDate;
   final String pregTime;
+
+  /// Elapsed YY-MM-DD since the last pregnancy began, pregnant now or not.
+  final String lastPregnancyTime;
   final int totalPregnancies;
   final List<ReproductionPregnancyHistoryItem> history;
 
@@ -582,6 +591,7 @@ class ReproductionPregnancyInfo {
     this.pdDate = '',
     this.expectedCalvingDate = '',
     this.pregTime = '',
+    this.lastPregnancyTime = '',
     this.totalPregnancies = 0,
     this.history = const [],
   });
@@ -594,6 +604,8 @@ class ReproductionPregnancyInfo {
       pdDate: _str(json['pdDate']),
       expectedCalvingDate: _str(json['expectedCalvingDate']),
       pregTime: _str(json['pregTime']),
+      lastPregnancyTime:
+          _str(json['lastPregnancyTime'] ?? json['pregTime']),
       totalPregnancies: _parseInt(json['totalPregnancies']),
       history: _parseList(
         json['history'],

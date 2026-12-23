@@ -13,8 +13,8 @@ import '../../data/models/user_model.dart';
 import '../../data/services/api_service.dart';
 import '../../data/services/gaushala_session_service.dart';
 import '../../data/services/permission_service.dart';
+import '../../data/services/session_manager.dart';
 import '../../data/services/storage_service.dart';
-import '../../routes/app_routes.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import '../cow/widgets/shed_transfer_history_dialog.dart';
 import 'views/add_shed_screen.dart';
@@ -159,6 +159,7 @@ class ShedController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    SessionManager.registerCache('shed', _cachedSheds.clear);
     _loadUser();
     debounce(searchQuery, (_) {
       currentPage.value = 1;
@@ -192,12 +193,7 @@ class ShedController extends GetxController {
     isSidebarCollapsed.value = !isSidebarCollapsed.value;
   }
 
-  Future<void> logout() async {
-    _cachedSheds.clear();
-    await _storageService.removeToken();
-    await _storageService.removeUser();
-    Get.offAllNamed(AppRoutes.auth);
-  }
+  Future<void> logout() => SessionManager.logout();
 
   /// Fetches sheds from GET /api/v1/sheds (supports filtering by gaushalaId)
   Future<void> fetchSheds({

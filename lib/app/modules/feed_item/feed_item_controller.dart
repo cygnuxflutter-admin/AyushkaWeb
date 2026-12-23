@@ -16,8 +16,8 @@ import '../../core/values/permission_constants.dart';
 import '../../data/services/api_service.dart';
 import '../../data/services/gaushala_session_service.dart';
 import '../../data/services/permission_service.dart';
+import '../../data/services/session_manager.dart';
 import '../../data/services/storage_service.dart';
-import '../../routes/app_routes.dart';
 import 'views/add_feed_item_screen.dart';
 import 'views/edit_feed_item_screen.dart';
 import '../../core/widgets/adaptive_dialog_frame.dart';
@@ -248,6 +248,10 @@ class FeedItemController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    SessionManager.registerCache('feed_item', () {
+      _cachedFeedItems.clear();
+      _cachedGaushalaId = null;
+    });
     _loadUser();
     debounce(searchQuery, (_) {
       currentPage.value = 1;
@@ -304,13 +308,7 @@ class FeedItemController extends GetxController {
     isSidebarCollapsed.value = !isSidebarCollapsed.value;
   }
 
-  Future<void> logout() async {
-    _cachedFeedItems.clear();
-    _cachedGaushalaId = null;
-    await _storageService.removeToken();
-    await _storageService.removeUser();
-    Get.offAllNamed(AppRoutes.auth);
-  }
+  Future<void> logout() => SessionManager.logout();
 
   /// Fetches feed items from GET /api/v1/feed-stock/items
   Future<void> fetchFeedItems({

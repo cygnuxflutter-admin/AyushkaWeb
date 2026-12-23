@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
@@ -164,14 +165,16 @@ class _SmartAlertsCenterState extends State<SmartAlertsCenter> {
                       ],
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(
-                      PhosphorIconsRegular.flask,
-                      size: 20,
+                  // Writes fake records to the live database: debug builds only
+                  if (kDebugMode)
+                    IconButton(
+                      icon: const Icon(
+                        PhosphorIconsRegular.flask,
+                        size: 20,
+                      ),
+                      tooltip: 'Alert Simulator (Generate Live Test Records)',
+                      onPressed: () => TestAlertGeneratorDialog.show(context, widget.controller),
                     ),
-                    tooltip: 'Alert Simulator (Generate Live Test Records)',
-                    onPressed: () => TestAlertGeneratorDialog.show(context, widget.controller),
-                  ),
                   IconButton(
                     icon: Icon(
                       Icons.refresh_rounded,
@@ -652,8 +655,8 @@ class _SmartAlertsCenterState extends State<SmartAlertsCenter> {
         subtitle: 'No cows in active standing heat, repeat estrus, or due for pregnancy diagnosis checks today.',
         actionLabel: 'Open Cow Heat Records',
         onAction: () => Get.toNamed(AppRoutes.heats),
-        secondaryActionLabel: 'Add Live Breeding Alert (API)',
-        onSecondaryAction: () => widget.controller.generateTestHeatAlert(),
+        secondaryActionLabel: kDebugMode ? 'Add Live Breeding Alert (API)' : null,
+        onSecondaryAction: kDebugMode ? () => widget.controller.generateTestHeatAlert() : null,
       );
     }
 

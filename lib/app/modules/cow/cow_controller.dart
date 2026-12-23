@@ -18,6 +18,7 @@ import '../../data/models/shed_model.dart';
 import '../../data/models/user_model.dart';
 import '../../data/services/api_service.dart';
 import '../../data/services/gaushala_session_service.dart';
+import '../../data/services/session_manager.dart';
 import '../../data/services/storage_service.dart';
 import '../../core/values/permission_constants.dart';
 import '../../data/services/permission_service.dart';
@@ -487,6 +488,7 @@ class CowController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    SessionManager.registerCache('cow', clearCache);
     _loadUser();
     debounce(searchQuery, (_) {
       currentPage.value = 1;
@@ -526,13 +528,7 @@ class CowController extends GetxController {
     isSidebarCollapsed.value = !isSidebarCollapsed.value;
   }
 
-  Future<void> logout() async {
-    clearCache();
-    _gaushalaService.clearSession();
-    await _storageService.removeToken();
-    await _storageService.removeUser();
-    Get.offAllNamed(AppRoutes.auth);
-  }
+  Future<void> logout() => SessionManager.logout();
 
   /// Initial load: fetch gaushalas, set initial gaushala based on user/admin, then fetch cows.
   Future<void> _initData() async {

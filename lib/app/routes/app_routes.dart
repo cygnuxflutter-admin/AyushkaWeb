@@ -15,7 +15,6 @@ abstract class AppRoutes {
   static const String feedItems = '/feed-items';
   static const String feedTransactions = '/feed-transactions';
   static const String cows = '/cows';
-  static const String cowPregnantReport = '/cows/pregnant-report';
   static const String cowReproductionReport = '/cows/reproduction-report';
   static const String cowDetails = '/cow-details';
   static const String addCow = '/add-cow';

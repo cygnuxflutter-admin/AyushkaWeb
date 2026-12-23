@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+import '../../core/utils/date_parser.dart';
 import '../../core/values/app_colors.dart';
 import 'feed_item_model.dart';
 
@@ -253,12 +254,6 @@ class FeedStockTransactionModel {
       return double.tryParse(value.toString()) ?? defaultValue;
     }
 
-    DateTime? parseDate(dynamic value) {
-      if (value == null) return null;
-      if (value is DateTime) return value;
-      return DateTime.tryParse(value.toString());
-    }
-
     return FeedStockTransactionModel(
       id: (json['_id'] ?? json['id'])?.toString() ?? '',
       gaushalaId: gId,
@@ -276,7 +271,7 @@ class FeedStockTransactionModel {
       shedId: sId,
       shedName: sName,
       shedNumber: sNumber,
-      transactionDate: parseDate(json['transactionDate'] ?? json['createdAt']),
+      transactionDate: parseApiDate(json['transactionDate'] ?? json['createdAt']),
       supplierOrDonorName: (json['supplierOrDonorName'] ?? json['supplierName'])?.toString() ?? '',
       billOrReceiptNo: (json['billOrReceiptNo'] ?? json['invoiceNumber'] ?? json['receiptNo'])?.toString() ?? '',
       vehicleNumber: json['vehicleNumber']?.toString() ?? '',
@@ -286,8 +281,8 @@ class FeedStockTransactionModel {
       recordedById: recId,
       recordedByName: recName,
       isDeleted: json['isDeleted'] == true,
-      createdAt: parseDate(json['createdAt']),
-      updatedAt: parseDate(json['updatedAt']),
+      createdAt: parseApiDate(json['createdAt']),
+      updatedAt: parseApiDate(json['updatedAt']),
     );
   }
 
@@ -309,7 +304,7 @@ class FeedStockTransactionModel {
       if (shedId != null) 'shedId': shedId,
       if (shedName != null) 'shedName': shedName,
       if (shedNumber != null) 'shedNumber': shedNumber,
-      if (transactionDate != null) 'transactionDate': transactionDate!.toIso8601String(),
+      if (transactionDate != null) 'transactionDate': transactionDate!.toUtc().toIso8601String(),
       'supplierOrDonorName': supplierOrDonorName,
       'billOrReceiptNo': billOrReceiptNo,
       'vehicleNumber': vehicleNumber,

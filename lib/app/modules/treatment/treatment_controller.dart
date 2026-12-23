@@ -8,6 +8,7 @@ import '../../data/models/treatment_model.dart';
 import '../../data/models/user_model.dart';
 import '../../data/services/api_service.dart';
 import '../../data/services/gaushala_session_service.dart';
+import '../../data/services/session_manager.dart';
 import '../../data/services/storage_service.dart';
 import '../../core/values/permission_constants.dart';
 import '../../data/services/permission_service.dart';
@@ -123,11 +124,7 @@ class TreatmentController extends GetxController {
     isSidebarCollapsed.toggle();
   }
 
-  void logout() {
-    _storageService.removeToken();
-    _storageService.removeUser();
-    Get.offAllNamed(AppRoutes.auth);
-  }
+  Future<void> logout() => SessionManager.logout();
 
   void _onSearchChanged() {
     _debounceTimer?.cancel();

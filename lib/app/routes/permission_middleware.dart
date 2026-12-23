@@ -95,7 +95,6 @@ class RoutePermissionRegistry {
   static PermissionGuardMiddleware forRoute(String route) {
     switch (route) {
       case AppRoutes.cows:
-      case AppRoutes.cowPregnantReport:
       case AppRoutes.cowReproductionReport:
       case AppRoutes.cowDetails:
         return PermissionGuardMiddleware(
