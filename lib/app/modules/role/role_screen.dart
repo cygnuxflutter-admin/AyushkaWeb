@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../core/utils/responsive_layout.dart';
 import '../../core/values/app_colors.dart';
@@ -8,7 +7,6 @@ import '../../core/widgets/custom_button.dart';
 import '../../core/widgets/custom_loader.dart';
 import '../../core/widgets/custom_pagination.dart';
 import '../../core/widgets/custom_shimmer.dart';
-import '../../core/widgets/custom_snackbar.dart';
 import '../../core/widgets/global_gaushala_selector.dart';
 import '../../core/widgets/header_user_profile_badge.dart';
 import '../../core/widgets/mobile_list_bottom_loader.dart';
@@ -457,13 +455,17 @@ class RoleScreen extends GetView<RoleController> {
             if (controller.isLoading.value) {
               return const CustomTableShimmer(
                 rowCount: 6,
-                columnFlexes: [6, 6, 5],
-                headers: ['#', 'ROLE NAME', 'SYSTEM ID', 'CREATED AT'],
+                columnFlexes: [6, 5, 2],
               );
+            }
+
+            if (controller.hasLoadError.value) {
+              return _buildErrorState(context);
             }
 
             final list = controller.filteredRoles;
             if (list.isEmpty) {
+              final isSearching = controller.searchQuery.value.trim().isNotEmpty;
               return Padding(
                 padding: const EdgeInsets.all(60.0),
                 child: Column(
@@ -478,19 +480,22 @@ class RoleScreen extends GetView<RoleController> {
                       child: const Icon(PhosphorIconsRegular.shieldCheck, size: 36, color: AppColors.primary),
                     ),
                     const SizedBox(height: 16),
-                    Text(
-                      controller.searchQuery.value.isNotEmpty
-                          ? 'No roles match "${controller.searchQuery.value}"'
-                          : 'No roles found in system',
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                    const Text(
+                      'No roles found',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Click below to define a new administrative role.',
-                      style: TextStyle(fontSize: 13, color: AppColors.textSecondaryLight),
+                    Text(
+                      isSearching
+                          ? 'No role name matches "${controller.searchQuery.value.trim()}".'
+                          : (controller.canAddRole
+                              ? 'Click below to define a new role.'
+                              : 'No roles have been defined yet.'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 13, color: AppColors.textSecondaryLight),
                     ),
-                    const SizedBox(height: 18),
-                    if (controller.canAddRole)
+                    if (!isSearching && controller.canAddRole) ...[
+                      const SizedBox(height: 18),
                       CustomButton(
                         text: 'Add First Role',
                         icon: Icons.add_rounded,
@@ -498,6 +503,7 @@ class RoleScreen extends GetView<RoleController> {
                         height: 40,
                         onPressed: () => controller.openAddRoleDialog(context),
                       ),
+                    ],
                   ],
                 ),
               );
@@ -518,10 +524,13 @@ class RoleScreen extends GetView<RoleController> {
                   ),
                   child: Row(
                     children: [
-                      SizedBox(width: 56.5, child: _buildTableHeaderCell('#')),
+                      SizedBox(width: _srNoColumnWidth, child: _buildTableHeaderCell('SR. NO.')),
                       Expanded(flex: 6, child: _buildTableHeaderCell('ROLE NAME')),
-                      Expanded(flex: 6, child: _buildTableHeaderCell('SYSTEM ID')),
-                      Expanded(flex: 5, child: _buildTableHeaderCell('CREATED AT')),
+                      Expanded(flex: 5, child: _buildTableHeaderCell('CREATED ON')),
+                      SizedBox(
+                        width: _actionsColumnWidth,
+                        child: _buildTableHeaderCell('ACTIONS', alignCenter: true),
+                      ),
                     ],
                   ),
                 ),
@@ -553,18 +562,50 @@ class RoleScreen extends GetView<RoleController> {
     );
   }
 
-  Widget _buildTableHeaderCell(String title, {bool alignRight = false}) {
+  Widget _buildTableHeaderCell(String title, {bool alignCenter = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Text(
         title,
-        textAlign: alignRight ? TextAlign.right : TextAlign.left,
+        maxLines: 1,
+        softWrap: false,
+        textAlign: alignCenter ? TextAlign.center : TextAlign.left,
         style: const TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.bold,
           letterSpacing: 0.6,
           color: AppColors.textSecondaryLight,
         ),
+      ),
+    );
+  }
+
+  /// Shown when the roles list could not be loaded at all. The server's own
+  /// message is already shown by the API client's error snackbar.
+  Widget _buildErrorState(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            PhosphorIconsRegular.warningCircle,
+            size: 44,
+            color: AppColors.error,
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Unable to load roles',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            onPressed: controller.retryFetchRoles,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Retry'),
+          ),
+        ],
       ),
     );
   }
@@ -604,16 +645,18 @@ class RoleScreen extends GetView<RoleController> {
         return const CustomListShimmer(itemCount: 6);
       }
 
+      if (controller.hasLoadError.value) {
+        return _buildErrorState(context);
+      }
+
       final list = controller.filteredRoles;
       if (list.isEmpty) {
-        return Center(
+        return const Center(
           child: Padding(
-            padding: const EdgeInsets.all(40.0),
+            padding: EdgeInsets.all(40.0),
             child: Text(
-              controller.searchQuery.value.isNotEmpty
-                  ? 'No roles match "${controller.searchQuery.value}"'
-                  : 'No roles found.',
-              style: const TextStyle(color: AppColors.textSecondaryLight),
+              'No roles found',
+              style: TextStyle(color: AppColors.textSecondaryLight),
             ),
           ),
         );
@@ -633,6 +676,8 @@ class RoleScreen extends GetView<RoleController> {
             itemBuilder: (context, index) {
               final RoleModel role = displayList[index];
               final color = getRoleBadgeColor(role.roleName);
+              final canEdit = controller.canEditRoleItem(role);
+              final canDelete = controller.canDeleteRoleItem(role);
 
               return _HoverableListCard(
                 child: ListTile(
@@ -649,20 +694,14 @@ class RoleScreen extends GetView<RoleController> {
                     children: [
                       const SizedBox(height: 4),
                       Text(
-                        'ID: ${role.id}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
-                      ),
-                      Text(
-                        'Created: ${formatDate(role.createdAt)}',
+                        'Created on: ${formatDate(role.createdAt)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 11),
                       ),
                     ],
                   ),
-                  trailing: (!controller.canEditRole && !controller.canDeleteRole)
+                  trailing: (!canEdit && !canDelete)
                       ? null
                       : PopupMenuButton<String>(
                           icon: const Icon(Icons.more_vert_rounded, size: 20),
@@ -675,7 +714,7 @@ class RoleScreen extends GetView<RoleController> {
                             }
                           },
                           itemBuilder: (ctx) => [
-                            if (controller.canEditRole)
+                            if (canEdit)
                               const PopupMenuItem(
                                 value: 'edit',
                                 child: Row(
@@ -686,7 +725,7 @@ class RoleScreen extends GetView<RoleController> {
                                   ],
                                 ),
                               ),
-                            if (controller.canDeleteRole)
+                            if (canDelete)
                               const PopupMenuItem(
                                 value: 'delete',
                                 child: Row(
@@ -760,7 +799,10 @@ class _HoverableRoleTableRowState extends State<_HoverableRoleTableRow> {
 
   @override
   Widget build(BuildContext context) {
+    final controller = Get.find<RoleController>();
     final role = widget.role;
+    final canEdit = controller.canEditRoleItem(role);
+    final canDelete = controller.canDeleteRoleItem(role);
     final isDark = widget.isDark;
     final badgeColor = getRoleBadgeColor(role.roleName);
 
@@ -793,9 +835,9 @@ class _HoverableRoleTableRowState extends State<_HoverableRoleTableRow> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // # Index
+            // Sr. No.
             SizedBox(
-              width: 56.5,
+              width: _srNoColumnWidth,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 child: AnimatedDefaultTextStyle(
@@ -864,72 +906,7 @@ class _HoverableRoleTableRowState extends State<_HoverableRoleTableRow> {
               ),
             ),
 
-            // System ID (with copy feedback)
-            Expanded(
-              flex: 6,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Tooltip(
-                        message: 'Click to copy ID',
-                        waitDuration: const Duration(milliseconds: 350),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(6),
-                          hoverColor: AppColors.primary.withValues(alpha: 0.08),
-                          onTap: () {
-                            Clipboard.setData(ClipboardData(text: role.id));
-                            CustomSnackbar.showInfo(
-                              title: 'Copied',
-                              message: 'Role ID copied to clipboard',
-                            );
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 5),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    role.id,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontFamily: 'monospace',
-                                      fontSize: 12,
-                                      color: _isHovered
-                                          ? (isDark
-                                              ? AppColors.textPrimaryDark
-                                              : AppColors.textPrimaryLight)
-                                          : AppColors.textSecondaryLight,
-                                      fontWeight: _isHovered ? FontWeight.w600 : FontWeight.normal,
-                                    ),
-                                  ),
-                                ),
-                                AnimatedOpacity(
-                                  opacity: _isHovered ? 1.0 : 0.0,
-                                  duration: const Duration(milliseconds: 160),
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(left: 6.0),
-                                    child: Icon(
-                                      Icons.copy_rounded,
-                                      size: 13,
-                                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Created At
+            // Created On
             Expanded(
               flex: 5,
               child: Padding(
@@ -944,6 +921,34 @@ class _HoverableRoleTableRowState extends State<_HoverableRoleTableRow> {
                     fontWeight: _isHovered ? FontWeight.w500 : FontWeight.normal,
                   ),
                 ),
+              ),
+            ),
+
+            // Actions
+            SizedBox(
+              width: _actionsColumnWidth,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (canEdit)
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined, size: 17),
+                      tooltip: 'Edit Role',
+                      hoverColor: AppColors.info.withValues(alpha: 0.12),
+                      color: AppColors.info,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => controller.openEditRoleDialog(context, role),
+                    ),
+                  if (canDelete)
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                      tooltip: 'Delete Role',
+                      hoverColor: AppColors.error.withValues(alpha: 0.12),
+                      color: AppColors.error,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => controller.confirmDeleteRole(context, role),
+                    ),
+                ],
               ),
             ),
           ],
@@ -1003,8 +1008,11 @@ class _HoverableListCardState extends State<_HoverableListCard> {
 // -------------------------------------------------------------
 // HELPERS
 // -------------------------------------------------------------
+const double _srNoColumnWidth = 90;
+const double _actionsColumnWidth = 110;
+
 Color getRoleBadgeColor(String roleName) {
-  switch (roleName.toLowerCase()) {
+  switch (RoleModel.normalizeName(roleName)) {
     case 'admin':
     case 'superadmin':
       return AppColors.primary;

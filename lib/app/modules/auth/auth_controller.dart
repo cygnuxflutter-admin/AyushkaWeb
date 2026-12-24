@@ -151,8 +151,8 @@ class AuthController extends GetxController {
           message: 'Welcome back, ${user.name}!',
         );
 
-        // Navigate to Dashboard
-        Get.offAllNamed(AppRoutes.dashboard);
+        // Navigate to Dashboard (MilkMan users go straight to milk entry)
+        Get.offAllNamed(user.isMilkMan ? AppRoutes.milkEntry : AppRoutes.dashboard);
       } catch (_) {
         // Handled in api_service interceptor
       } finally {

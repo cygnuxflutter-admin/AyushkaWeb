@@ -158,7 +158,11 @@ class GaushalaSessionService extends GetxService {
     }
     isLoading.value = true;
     try {
-      final list = await _apiService.getGaushalas();
+      // A MilkMan only needs this list to show their gaushala's name, and their
+      // role may not be allowed to read it: a refusal is not an error for them.
+      final list = (currentUser?.isMilkMan ?? false)
+          ? await _apiService.getGaushalasSilently()
+          : await _apiService.getGaushalas();
       _allGaushalas.assignAll(list);
       _syncGaushalaList();
     } catch (e) {

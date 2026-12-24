@@ -491,31 +491,31 @@ class ApiService extends getx.GetxService {
     );
   }
 
-  Future<RoleModel> updateRole(String id, String roleName) async {
-    Response response;
-    try {
-      response = await _dio.post(
-        '/roles/$id/update',
-        data: {
-          'roleName': roleName.trim(),
-        },
-      );
-    } on DioException catch (e) {
-      if (e.response?.statusCode == 404 || e.response?.statusCode == 405) {
-        try {
-          response = await _dio.post(
-            '/roles/$id',
-            data: {
-              'roleName': roleName.trim(),
-            },
-          );
-        } catch (_) {
-          rethrow;
-        }
-      } else {
-        rethrow;
+  /// Fetches a single role via GET /roles/:id
+  Future<RoleModel> getRole(String id) async {
+    final response = await _dio.get('/roles/${id.trim()}');
+    if (response.statusCode == 200 && response.data is Map) {
+      final Map<String, dynamic> responseData = Map<String, dynamic>.from(response.data as Map);
+      if (responseData['data'] is Map) {
+        return RoleModel.fromJson(Map<String, dynamic>.from(responseData['data'] as Map));
       }
     }
+
+    throw DioException(
+      requestOptions: response.requestOptions,
+      response: response,
+      message: 'Failed to load role.',
+    );
+  }
+
+  /// Renames a role via POST /roles/:id/update
+  Future<RoleModel> updateRole(String id, String roleName) async {
+    final response = await _dio.post(
+      '/roles/${id.trim()}/update',
+      data: {
+        'roleName': roleName.trim(),
+      },
+    );
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       if (response.data != null) {
@@ -538,26 +538,26 @@ class ApiService extends getx.GetxService {
     );
   }
 
+  /// Deletes a role via POST /roles/:id/delete
   Future<bool> deleteRole(String id) async {
-    final cleanId = id.trim();
-    Response response;
-    try {
-      response = await _dio.post('/roles/$cleanId/delete');
-    } on DioException catch (e) {
-      if (e.response?.statusCode == 404 || e.response?.statusCode == 405) {
-        response = await _dio.post('/roles/$cleanId');
-      } else {
-        rethrow;
-      }
-    }
+    final response = await _dio.post('/roles/${id.trim()}/delete');
     return response.statusCode == 200 || response.statusCode == 201 || response.statusCode == 204;
   }
 
   // -------------------------------------------------------------
   // GAUSHALAS MASTER
   // -------------------------------------------------------------
-  Future<List<GaushalaModel>> getGaushalas() async {
-    final response = await _dio.get('/gaushalas');
+  Future<List<GaushalaModel>> getGaushalas() => _fetchGaushalas();
+
+  /// Same list as [getGaushalas], but a failure is not announced in the error
+  /// snackbar. For callers that treat the list as optional display data.
+  Future<List<GaushalaModel>> getGaushalasSilently() => _fetchGaushalas(silent: true);
+
+  Future<List<GaushalaModel>> _fetchGaushalas({bool silent = false}) async {
+    final response = await _dio.get(
+      '/gaushalas',
+      options: silent ? Options(extra: {'silent': true}) : null,
+    );
     if (response.statusCode == 200 && response.data != null) {
       if (response.data is List) {
         final List list = response.data as List;

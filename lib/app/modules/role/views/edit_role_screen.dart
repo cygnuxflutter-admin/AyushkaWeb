@@ -55,7 +55,7 @@ class _EditRoleScreenState extends State<EditRoleScreen> {
         title: 'Edit Role',
         icon: Icons.edit_rounded,
         headerIconColor: AppColors.info,
-        subtitle: 'Update title and permissions for "${widget.role.roleName}"',
+        subtitle: 'Rename the role "${widget.role.roleName}"',
         formKey: _formKey,
         isSaving: controller.isSubmitting.value,
         saveText: 'Save Changes',
@@ -66,15 +66,7 @@ class _EditRoleScreenState extends State<EditRoleScreen> {
             label: 'Role Name *',
             hint: 'e.g. Manager, Doctor, Supervisor',
             prefixIcon: const Icon(Icons.badge_outlined, size: 20),
-            validator: (val) {
-              if (val == null || val.trim().isEmpty) {
-                return 'Role name is required';
-              }
-              if (val.trim().length < 2) {
-                return 'Role name must be at least 2 characters';
-              }
-              return null;
-            },
+            validator: RoleController.validateRoleName,
           ),
         ],
       ),

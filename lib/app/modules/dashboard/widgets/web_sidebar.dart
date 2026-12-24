@@ -264,10 +264,31 @@ class WebSidebar extends StatelessWidget {
                       bool isModVisible(String m) =>
                           isAdminUser || (perm != null && perm.isModuleVisible(m));
 
+                      // MilkMan users only record milk: nothing else is offered
+                      if (activeUser?.isMilkMan ?? false) {
+                        return ListView(
+                          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                          children: [
+                            _SectionHeader(title: 'MAIN MENU', isCollapsed: collapsed),
+                            _SidebarNavItem(
+                              icon: PhosphorIconsRegular.drop,
+                              label: 'Add Milk',
+                              isSelected: currentRoute == AppRoutes.milkEntry,
+                              isCollapsed: collapsed,
+                              onTap: () {
+                                if (currentRoute != AppRoutes.milkEntry) {
+                                  Get.offNamed(AppRoutes.milkEntry);
+                                }
+                              },
+                            ),
+                          ],
+                        );
+                      }
+
                   // Evaluate visible master sub-items
                   final List<_SidebarSubNavItem> masterItems = [];
-                  // Roles module is strictly visible ONLY to Super Administrators
-                  if (isSuperAdminUser) {
+                  // Roles is visible to Admin & Super Admin (the Masters section is admin-only)
+                  if (isAdminUser) {
                     masterItems.add(
                       _SidebarSubNavItem(
                         icon: PhosphorIconsRegular.shieldCheck,
@@ -1334,7 +1355,7 @@ class _SidebarExpandableGroupState extends State<_SidebarExpandableGroup>
           // Submenu Items with Tree Guide Line (Smooth SizeTransition + SlideTransition + FadeTransition)
           SizeTransition(
             sizeFactor: _expandAnimation,
-            axisAlignment: -1.0,
+            alignment: AlignmentDirectional.topStart,
             child: FadeTransition(
               opacity: _fadeAnimation,
               child: SlideTransition(

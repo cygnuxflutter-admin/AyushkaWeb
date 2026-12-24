@@ -7,6 +7,11 @@ import '../../routes/app_routes.dart';
 class SplashController extends GetxController {
   final StorageService _storageService = Get.find<StorageService>();
 
+  /// Signed-in landing route: MilkMan users only ever see the milk entry screen.
+  String get _homeRoute => (_storageService.getUser()?.isMilkMan ?? false)
+      ? AppRoutes.milkEntry
+      : AppRoutes.dashboard;
+
   final RxDouble opacity = 0.0.obs;
   final RxString statusMessage = 'Initializing core...'.obs;
 
@@ -20,7 +25,7 @@ class SplashController extends GetxController {
     // If on Web, skip splash completely and navigate immediately
     if (kIsWeb) {
       if (_storageService.hasToken) {
-        Get.offAllNamed(AppRoutes.dashboard);
+        Get.offAllNamed(_homeRoute);
       } else {
         Get.offAllNamed(AppRoutes.auth);
       }
@@ -40,7 +45,7 @@ class SplashController extends GetxController {
     if (hasToken) {
       statusMessage.value = 'Welcome back! Loading workspace...';
       await Future.delayed(const Duration(milliseconds: 400));
-      Get.offAllNamed(AppRoutes.dashboard);
+      Get.offAllNamed(_homeRoute);
     } else {
       Get.offAllNamed(AppRoutes.auth);
     }
