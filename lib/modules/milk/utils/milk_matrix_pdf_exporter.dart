@@ -18,6 +18,9 @@ import '../models/milk_matrix_model.dart';
 ///   when both Morning and Evening are selected), or by Evening Milk when
 ///   only Evening is selected
 /// - Displays Cow Count and selected shift totals aligned in the Total row
+/// - When the selected columns do not fit a half-page table, falls back to a
+///   single full-width table (A4 Portrait, or A4 Landscape when even that is
+///   too narrow) with the same fonts, colours and Total row
 class MilkMatrixPdfExporter {
   MilkMatrixPdfExporter._();
 
@@ -41,6 +44,16 @@ class MilkMatrixPdfExporter {
   static const double _col3TagWidth = 82.0;
   static const double _col3ShiftWidth = 150.0;
 
+  // Generic layout (any other column combination). Identity columns keep the
+  // 4-column widths above; milk columns share the remaining width.
+  static const double _cowColWidth = 68.0;
+  static const double _minDataColWidth = 52.0;
+
+  // Single-table fallback: rows per page (title + header + total row included).
+  static const double _portraitPrintableWidth = 571.28;
+  static const int _singlePortraitRowsPerPage = 35;
+  static const int _singleLandscapeRowsPerPage = 22;
+
   static const double _dataFontSize = 15.5;
   static const double _dataRowHeight = 20.5;
   static const double _totalRowHeight = 22.0;
@@ -49,6 +62,12 @@ class MilkMatrixPdfExporter {
   static final PdfColor _headerBg = PdfColor.fromHex('#F2F2F2');
   static final PdfColor _totalBg = PdfColor.fromHex('#F2F2F2');
   static final PdfColor _borderColor = PdfColor.fromHex('#333333');
+
+  // Comparison colours (same as the on-screen ledger): above / below reference.
+  static final PdfColor _upBg = PdfColor.fromHex('#E8F6E6');
+  static final PdfColor _upText = PdfColor.fromHex('#165F12');
+  static final PdfColor _downBg = PdfColor.fromHex('#FCEBE9');
+  static final PdfColor _downText = PdfColor.fromHex('#C5221F');
 
   /// Exports the filtered milk records to an A4-formatted PDF report
   /// and triggers a client file download.
@@ -91,7 +110,72 @@ class MilkMatrixPdfExporter {
     );
   }
 
+  /// Whether [dataColumnCount] milk columns fit the two-table side-by-side layout.
+  static bool fitsSideBySide({
+    required int dataColumnCount,
+    required bool includeCow,
+    required bool includeTag,
+  }) =>
+      dataColumnCount <=
+      maxDataColumns(includeCow: includeCow, includeTag: includeTag);
+
+  /// Most milk columns that fit in one half-table without shrinking the font.
+  static int maxDataColumns({
+    required bool includeCow,
+    required bool includeTag,
+  }) {
+    final double used =
+        _col4SrWidth +
+        (includeCow ? _cowColWidth : 0.0) +
+        (includeTag ? _col4TagWidth : 0.0);
+    final int fit = ((_tableWidth - used) / _minDataColWidth).floor();
+    return fit < 1 ? 1 : fit;
+  }
+
+  /// Exports the selected ledger [columns] in the same two-table A4 layout
+  /// and triggers a client file download.
+  static Future<void> exportColumnsToPdf({
+    required List<MilkMatrixRow> rows,
+    required List<MilkPdfColumn> columns,
+    required String startDate,
+    required String endDate,
+    bool includeCow = false,
+    bool includeTag = true,
+    int sortColumnIndex = 0,
+    String? gaushalaName,
+    String? shedNumber,
+    String? shedName,
+    String searchQuery = '',
+  }) async {
+    final Uint8List bytes = await generateColumnsPdfBytes(
+      rows: rows,
+      columns: columns,
+      includeCow: includeCow,
+      includeTag: includeTag,
+      sortColumnIndex: sortColumnIndex,
+      startDate: startDate,
+      endDate: endDate,
+      gaushalaName: gaushalaName,
+      shedNumber: shedNumber,
+      shedName: shedName,
+      searchQuery: searchQuery,
+    );
+
+    final String safeStart = startDate.replaceAll(':', '-');
+    final String safeEnd = endDate.replaceAll(':', '-');
+    final String fileName = safeStart == safeEnd
+        ? 'Milk_Summary_$safeStart.pdf'
+        : 'Milk_Summary_${safeStart}_to_$safeEnd.pdf';
+
+    await FileDownloadHelper.download(
+      bytes: bytes,
+      fileName: fileName,
+      mimeType: 'application/pdf',
+    );
+  }
+
   /// Generates A4 Portrait PDF bytes without mutating [rows].
+  /// Shift-based variant: range totals of Morning and/or Evening.
   static Future<Uint8List> generatePdfBytes({
     required List<MilkMatrixRow> rows,
     required List<String> dates,
@@ -110,11 +194,54 @@ class MilkMatrixPdfExporter {
       );
     }
 
-    final List<MilkReportRecord> records = prepareReportRecords(
-      rows: rows,
+    final String dateLabel = _buildHeaderDateLabel(
       dates: dates,
-      includeMorning: includeMorning,
-      includeEvening: includeEvening,
+      startDate: startDate,
+      endDate: endDate,
+    );
+
+    return generateColumnsPdfBytes(
+      rows: rows,
+      columns: _rangeShiftColumns(
+        dates: dates,
+        dateLabel: dateLabel,
+        includeMorning: includeMorning,
+        includeEvening: includeEvening,
+      ),
+      includeTag: true,
+      startDate: startDate,
+      endDate: endDate,
+      gaushalaName: gaushalaName,
+      shedNumber: shedNumber,
+      shedName: shedName,
+      searchQuery: searchQuery,
+    );
+  }
+
+  /// Generates A4 Portrait PDF bytes for any set of milk [columns].
+  static Future<Uint8List> generateColumnsPdfBytes({
+    required List<MilkMatrixRow> rows,
+    required List<MilkPdfColumn> columns,
+    bool includeCow = false,
+    bool includeTag = true,
+    int sortColumnIndex = 0,
+    String startDate = '',
+    String endDate = '',
+    String? gaushalaName,
+    String? shedNumber,
+    String? shedName,
+    String searchQuery = '',
+  }) async {
+    if (columns.isEmpty) {
+      throw ArgumentError(
+        'Please select at least one column to download the report.',
+      );
+    }
+
+    final List<_PdfRecord> records = _prepareRecords(
+      rows: rows,
+      columns: columns,
+      sortColumnIndex: sortColumnIndex,
       searchQuery: searchQuery,
     );
 
@@ -123,50 +250,87 @@ class MilkMatrixPdfExporter {
       shedNumber: shedNumber,
       shedName: shedName,
     );
-    final String dateLabel = _buildHeaderDateLabel(
-      dates: dates,
+    final String rangeLabel = buildTitleDateRange(
       startDate: startDate,
       endDate: endDate,
     );
-    final String morningHeader = '$dateLabel\nMorning';
-    final String eveningHeader = '$dateLabel\nEvening';
-    final double headerRowHeight = dateLabel.contains('\n') ? 42.0 : 36.0;
+    // Banner shows the selected dates, e.g. "Gaushala 1  (21-12-26 to 23-12-26)".
+    final String bannerTitle = rangeLabel.isEmpty
+        ? reportTitle
+        : '$reportTitle  ($rangeLabel)';
+    final List<String> headers = columns.map((c) => c.header).toList();
+    final bool hasThreeLineHeader = headers.any(
+      (h) => '\n'.allMatches(h).length >= 2,
+    );
+    final double headerRowHeight = hasThreeLineHeader ? 42.0 : 36.0;
 
-    double totalMorning = 0.0;
-    double totalEvening = 0.0;
+    final List<double> totals = List<double>.filled(columns.length, 0.0);
     for (final rec in records) {
-      totalMorning += rec.morning;
-      totalEvening += rec.evening;
+      for (int c = 0; c < columns.length; c++) {
+        totals[c] += rec.values[c];
+      }
     }
-    totalMorning = _roundMilk(totalMorning);
-    totalEvening = _roundMilk(totalEvening);
-
-    final int pageCount =
-        records.isEmpty ? 1 : (records.length / recordsPerPage).ceil();
+    for (int c = 0; c < totals.length; c++) {
+      totals[c] = _roundMilk(totals[c]);
+    }
+    final List<int> totalTrends = [
+      for (int c = 0; c < columns.length; c++)
+        columns[c].compareOf == null || columns[c].totalCompareValue == null
+            ? 0
+            : _trend(totals[c], columns[c].totalCompareValue!),
+    ];
 
     final pw.Document pdf = pw.Document(
       title: reportTitle,
       author: 'Ayushka Dairy & Livestock Management',
     );
 
+    if (!fitsSideBySide(
+      dataColumnCount: columns.length,
+      includeCow: includeCow,
+      includeTag: includeTag,
+    )) {
+      _addSingleTablePages(
+        pdf: pdf,
+        reportTitle: bannerTitle,
+        records: records,
+        includeCow: includeCow,
+        includeTag: includeTag,
+        headers: headers,
+        headerRowHeight: headerRowHeight,
+        totals: totals,
+        totalTrends: totalTrends,
+      );
+      return pdf.save();
+    }
+
+    final _HalfTableLayout layout = _HalfTableLayout(
+      includeCow: includeCow,
+      includeTag: includeTag,
+      headers: headers,
+      headerRowHeight: headerRowHeight,
+    );
+
+    final int pageCount = records.isEmpty
+        ? 1
+        : (records.length / recordsPerPage).ceil();
+
     for (int pageIdx = 0; pageIdx < pageCount; pageIdx++) {
       final int pageStart = pageIdx * recordsPerPage;
       final int pageEnd = (pageStart + recordsPerPage) < records.length
           ? pageStart + recordsPerPage
           : records.length;
-      final List<MilkReportRecord> pageRecords = pageStart < pageEnd
+      final List<_PdfRecord> pageRecords = pageStart < pageEnd
           ? records.sublist(pageStart, pageEnd)
-          : const <MilkReportRecord>[];
+          : const <_PdfRecord>[];
 
       final int leftEnd = pageRecords.length < recordsPerTable
           ? pageRecords.length
           : recordsPerTable;
-      final List<MilkReportRecord> leftRecords =
-          pageRecords.sublist(0, leftEnd);
-      final List<MilkReportRecord> rightRecords =
-          pageRecords.length > recordsPerTable
-              ? pageRecords.sublist(recordsPerTable)
-              : const <MilkReportRecord>[];
+      final List<_PdfRecord> leftRecords = pageRecords.sublist(0, leftEnd);
+      final List<_PdfRecord> rightRecords = pageRecords.length > recordsPerTable
+          ? pageRecords.sublist(recordsPerTable)
+          : const <_PdfRecord>[];
 
       final bool isLastPage = pageIdx == pageCount - 1;
 
@@ -178,7 +342,7 @@ class MilkMatrixPdfExporter {
             return pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
-                _buildTitleBanner(reportTitle),
+                _buildTitleBanner(bannerTitle),
                 pw.SizedBox(height: 4),
                 pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -187,31 +351,23 @@ class MilkMatrixPdfExporter {
                     pw.SizedBox(
                       width: _tableWidth,
                       child: _buildHalfTable(
+                        layout: layout,
                         records: leftRecords,
                         startSerialNo: pageStart + 1,
                         targetRowCount: leftRecords.length,
-                        morningHeader: morningHeader,
-                        eveningHeader: eveningHeader,
-                        headerRowHeight: headerRowHeight,
-                        includeMorning: includeMorning,
-                        includeEvening: includeEvening,
                       ),
                     ),
                     pw.SizedBox(
                       width: _tableWidth,
                       child: _buildHalfTable(
+                        layout: layout,
                         records: rightRecords,
                         startSerialNo: pageStart + recordsPerTable + 1,
                         targetRowCount: leftRecords.length,
-                        morningHeader: morningHeader,
-                        eveningHeader: eveningHeader,
-                        headerRowHeight: headerRowHeight,
-                        includeMorning: includeMorning,
-                        includeEvening: includeEvening,
                         includeTotalRow: isLastPage,
                         totalCows: records.length,
-                        totalMorning: totalMorning,
-                        totalEvening: totalEvening,
+                        totals: totals,
+                        totalTrends: totalTrends,
                       ),
                     ),
                   ],
@@ -224,6 +380,83 @@ class MilkMatrixPdfExporter {
     }
 
     return pdf.save();
+  }
+
+  /// Single full-width table, used when the columns don't fit side by side.
+  /// Portrait when the columns fit its width at a readable size, else Landscape.
+  static void _addSingleTablePages({
+    required pw.Document pdf,
+    required String reportTitle,
+    required List<_PdfRecord> records,
+    required bool includeCow,
+    required bool includeTag,
+    required List<String> headers,
+    required double headerRowHeight,
+    required List<double> totals,
+    required List<int> totalTrends,
+  }) {
+    final double neededWidth =
+        _col4SrWidth +
+        (includeCow ? _cowColWidth : 0.0) +
+        (includeTag ? _col4TagWidth : 0.0) +
+        headers.length * _minDataColWidth;
+    final bool portrait = neededWidth <= _portraitPrintableWidth;
+    final PdfPageFormat format = portrait
+        ? PdfPageFormat.a4
+        : PdfPageFormat.a4.landscape;
+    final double tableWidth = format.width - 2 * _pageMargin;
+    final int rowsPerPage = portrait
+        ? _singlePortraitRowsPerPage
+        : _singleLandscapeRowsPerPage;
+
+    final _HalfTableLayout layout = _HalfTableLayout(
+      includeCow: includeCow,
+      includeTag: includeTag,
+      headers: headers,
+      headerRowHeight: headerRowHeight,
+      tableWidth: tableWidth,
+    );
+
+    final int pageCount = records.isEmpty
+        ? 1
+        : (records.length / rowsPerPage).ceil();
+
+    for (int pageIdx = 0; pageIdx < pageCount; pageIdx++) {
+      final int pageStart = pageIdx * rowsPerPage;
+      final int pageEnd = (pageStart + rowsPerPage) < records.length
+          ? pageStart + rowsPerPage
+          : records.length;
+      final List<_PdfRecord> pageRecords = pageStart < pageEnd
+          ? records.sublist(pageStart, pageEnd)
+          : const <_PdfRecord>[];
+      final bool isLastPage = pageIdx == pageCount - 1;
+
+      pdf.addPage(
+        pw.Page(
+          pageFormat: format,
+          margin: const pw.EdgeInsets.all(_pageMargin),
+          build: (pw.Context context) {
+            return pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                _buildTitleBanner(reportTitle),
+                pw.SizedBox(height: 4),
+                _buildHalfTable(
+                  layout: layout,
+                  records: pageRecords,
+                  startSerialNo: pageStart + 1,
+                  targetRowCount: pageRecords.length,
+                  includeTotalRow: isLastPage,
+                  totalCows: records.length,
+                  totals: totals,
+                  totalTrends: totalTrends,
+                ),
+              ],
+            );
+          },
+        ),
+      );
+    }
   }
 
   /// Prepares immutable, filtered, and shift-sorted milk report records
@@ -240,63 +473,130 @@ class MilkMatrixPdfExporter {
     bool includeEvening = false,
     String searchQuery = '',
   }) {
-    final String trimmedSearch = searchQuery.trim();
+    final List<MilkPdfColumn> columns = _rangeShiftColumns(
+      dates: dates,
+      dateLabel: '',
+      includeMorning: includeMorning,
+      includeEvening: includeEvening,
+    );
+    if (columns.isEmpty) return const <MilkReportRecord>[];
+
+    final records = _prepareRecords(
+      rows: rows,
+      columns: columns,
+      searchQuery: searchQuery,
+    );
+
+    return records.map((rec) {
+      final double morning = includeMorning ? rec.values[0] : 0.0;
+      final double evening = includeEvening
+          ? rec.values[includeMorning ? 1 : 0]
+          : 0.0;
+      return MilkReportRecord(
+        tagNumber: rec.tagNumber,
+        cattleId: rec.cattleId,
+        morning: morning,
+        evening: evening,
+        total: _roundMilk(morning + evening),
+      );
+    }).toList();
+  }
+
+  /// Morning / Evening totals over the whole date range (the original report columns).
+  static List<MilkPdfColumn> _rangeShiftColumns({
+    required List<String> dates,
+    required String dateLabel,
+    required bool includeMorning,
+    required bool includeEvening,
+  }) {
     final List<String> uniqueDates = dates.toSet().toList();
 
-    final List<MilkReportRecord> computed = <MilkReportRecord>[];
+    double sumOf(
+      MilkMatrixRow row,
+      double Function(MilkMatrixShiftEntry e) pick,
+    ) {
+      double sum = 0.0;
+      if (uniqueDates.isNotEmpty) {
+        for (final d in uniqueDates) {
+          sum += pick(row.getEntryForDate(d));
+        }
+      } else {
+        for (final entry in row.entries.values) {
+          sum += pick(entry);
+        }
+      }
+      return sum;
+    }
+
+    return [
+      if (includeMorning)
+        MilkPdfColumn(
+          header: '$dateLabel\nMorning',
+          valueOf: (row) => sumOf(row, (e) => e.morning),
+        ),
+      if (includeEvening)
+        MilkPdfColumn(
+          header: '$dateLabel\nEvening',
+          valueOf: (row) => sumOf(row, (e) => e.evening),
+        ),
+    ];
+  }
+
+  /// Filters by [searchQuery] and sorts descending by the [sortColumnIndex]
+  /// column, then by the remaining columns in order, then by tag number.
+  static List<_PdfRecord> _prepareRecords({
+    required List<MilkMatrixRow> rows,
+    required List<MilkPdfColumn> columns,
+    int sortColumnIndex = 0,
+    String searchQuery = '',
+  }) {
+    final String trimmedSearch = searchQuery.trim();
+    final List<_PdfRecord> computed = <_PdfRecord>[];
 
     for (final row in rows) {
       if (trimmedSearch.isNotEmpty && !row.matchesSearch(trimmedSearch)) {
         continue;
       }
 
-      double rawMorning = 0.0;
-      double rawEvening = 0.0;
-
-      if (uniqueDates.isNotEmpty) {
-        for (final d in uniqueDates) {
-          final entry = row.getEntryForDate(d);
-          rawMorning += entry.morning;
-          rawEvening += entry.evening;
-        }
-      } else if (row.entries.isNotEmpty) {
-        for (final entry in row.entries.values) {
-          rawMorning += entry.morning;
-          rawEvening += entry.evening;
-        }
-      }
-
-      final double morning = includeMorning ? _roundMilk(rawMorning) : 0.0;
-      final double evening = includeEvening ? _roundMilk(rawEvening) : 0.0;
-      final double total = _roundMilk(morning + evening);
-
       final String tag = row.tagId.trim().isNotEmpty
           ? row.tagId.trim()
           : (row.cattleId.trim().isNotEmpty ? row.cattleId.trim() : '-');
+      final String id = row.cattleId.trim();
+      final String name = row.calfName.trim();
+      final String cow = id.isEmpty
+          ? (name.isEmpty ? '-' : name)
+          : (name.isEmpty || name == id ? id : '$id $name');
 
       computed.add(
-        MilkReportRecord(
+        _PdfRecord(
           tagNumber: tag,
-          cattleId: row.cattleId.trim(),
-          morning: morning,
-          evening: evening,
-          total: total,
+          cattleId: id,
+          cowLabel: cow,
+          values: [for (final c in columns) _roundMilk(c.valueOf(row))],
+          trends: [
+            for (final c in columns)
+              c.compareOf == null
+                  ? 0
+                  : _trend(c.valueOf(row), c.compareOf!(row)),
+          ],
         ),
       );
     }
 
-    computed.sort((a, b) {
-      if (includeMorning) {
-        final int morningCmp = b.morning.compareTo(a.morning);
-        if (morningCmp != 0) return morningCmp;
+    final int primary =
+        (sortColumnIndex >= 0 && sortColumnIndex < columns.length)
+        ? sortColumnIndex
+        : 0;
+    final List<int> order = [
+      primary,
+      for (int i = 0; i < columns.length; i++)
+        if (i != primary) i,
+    ];
 
-        if (includeEvening) {
-          final int eveningCmp = b.evening.compareTo(a.evening);
-          if (eveningCmp != 0) return eveningCmp;
-        }
-      } else if (includeEvening) {
-        final int eveningCmp = b.evening.compareTo(a.evening);
-        if (eveningCmp != 0) return eveningCmp;
+    computed.sort((a, b) {
+      for (final i in order) {
+        final int cmp = b.values[i].compareTo(a.values[i]);
+        if (cmp != 0) return cmp;
       }
 
       final int tagCmp = naturalCompare(a.tagNumber, b.tagNumber);
@@ -320,55 +620,75 @@ class MilkMatrixPdfExporter {
         color: _titleBg,
         border: pw.Border.all(color: _borderColor, width: 0.7),
       ),
-      child: pw.Text(
-        title,
-        style: pw.TextStyle(
-          fontSize: 15,
-          fontWeight: pw.FontWeight.bold,
-          color: PdfColors.black,
+      padding: const pw.EdgeInsets.symmetric(horizontal: 6),
+      child: pw.FittedBox(
+        fit: pw.BoxFit.scaleDown,
+        child: pw.Text(
+          title,
+          maxLines: 1,
+          style: pw.TextStyle(
+            fontSize: 15,
+            fontWeight: pw.FontWeight.bold,
+            color: PdfColors.black,
+          ),
         ),
       ),
     );
   }
 
+  /// "21-12-26 to 23-12-26", or "24-12-26" for a single day; '' when unknown.
+  static String buildTitleDateRange({
+    required String startDate,
+    required String endDate,
+  }) {
+    final String start = startDate.trim();
+    final String end = endDate.trim();
+    if (start.isEmpty && end.isEmpty) return '';
+    if (start.isEmpty || end.isEmpty || start == end) {
+      return _formatShortDate(start.isEmpty ? end : start);
+    }
+    return '${_formatShortDate(start)} to ${_formatShortDate(end)}';
+  }
+
   static pw.Widget _buildHalfTable({
-    required List<MilkReportRecord> records,
+    required _HalfTableLayout layout,
+    required List<_PdfRecord> records,
     required int startSerialNo,
     required int targetRowCount,
-    required String morningHeader,
-    required String eveningHeader,
-    required double headerRowHeight,
-    required bool includeMorning,
-    required bool includeEvening,
     bool includeTotalRow = false,
     int totalCows = 0,
-    double totalMorning = 0.0,
-    double totalEvening = 0.0,
+    List<double> totals = const <double>[],
+    List<int> totalTrends = const <int>[],
   }) {
-    final bool bothShifts = includeMorning && includeEvening;
+    final double headerRowHeight = layout.headerRowHeight;
 
     final List<pw.TableRow> tableRows = <pw.TableRow>[
       pw.TableRow(
         decoration: pw.BoxDecoration(color: _headerBg),
         children: [
           _buildHeaderCell('Sr No', headerRowHeight),
-          _buildHeaderCell('Tag\nNumber', headerRowHeight),
-          if (includeMorning) _buildHeaderCell(morningHeader, headerRowHeight),
-          if (includeEvening) _buildHeaderCell(eveningHeader, headerRowHeight),
+          if (layout.includeCow) _buildHeaderCell('Cow', headerRowHeight),
+          if (layout.includeTag)
+            _buildHeaderCell('Tag\nNumber', headerRowHeight),
+          for (final h in layout.headers) _buildHeaderCell(h, headerRowHeight),
         ],
       ),
     ];
 
     for (int i = 0; i < targetRowCount; i++) {
       if (i < records.length) {
-        final MilkReportRecord rec = records[i];
+        final _PdfRecord rec = records[i];
         tableRows.add(
           pw.TableRow(
             children: [
               _buildDataCell('${startSerialNo + i}'),
-              _buildDataCell(rec.tagNumber),
-              if (includeMorning) _buildDataCell(_formatMilkNumber(rec.morning)),
-              if (includeEvening) _buildDataCell(_formatMilkNumber(rec.evening)),
+              if (layout.includeCow) _buildDataCell(rec.cowLabel),
+              if (layout.includeTag) _buildDataCell(rec.tagNumber),
+              for (int c = 0; c < rec.values.length; c++)
+                _buildDataCell(
+                  _formatMilkNumber(rec.values[c]),
+                  trend: rec.trends[c],
+                ),
             ],
           ),
         );
@@ -376,10 +696,7 @@ class MilkMatrixPdfExporter {
         tableRows.add(
           pw.TableRow(
             children: [
-              _buildDataCell(''),
-              _buildDataCell(''),
-              if (includeMorning) _buildDataCell(''),
-              if (includeEvening) _buildDataCell(''),
+              for (int c = 0; c < layout.columnCount; c++) _buildDataCell(''),
             ],
           ),
         );
@@ -387,14 +704,20 @@ class MilkMatrixPdfExporter {
     }
 
     if (includeTotalRow) {
+      final int identityCount =
+          (layout.includeCow ? 1 : 0) + (layout.includeTag ? 1 : 0);
       tableRows.add(
         pw.TableRow(
           decoration: pw.BoxDecoration(color: _totalBg),
           children: [
             _buildTotalCell('Total'),
-            _buildTotalCell('$totalCows Cows'),
-            if (includeMorning) _buildTotalCell(_formatMilkNumber(totalMorning)),
-            if (includeEvening) _buildTotalCell(_formatMilkNumber(totalEvening)),
+            for (int c = 0; c < identityCount; c++)
+              _buildTotalCell(c == identityCount - 1 ? '$totalCows Cows' : ''),
+            for (int c = 0; c < totals.length; c++)
+              _buildTotalCell(
+                _formatMilkNumber(totals[c]),
+                trend: c < totalTrends.length ? totalTrends[c] : 0,
+              ),
           ],
         ),
       );
@@ -402,18 +725,7 @@ class MilkMatrixPdfExporter {
 
     return pw.Table(
       border: pw.TableBorder.all(color: _borderColor, width: 0.6),
-      columnWidths: bothShifts
-          ? const {
-              0: pw.FixedColumnWidth(_col4SrWidth),
-              1: pw.FixedColumnWidth(_col4TagWidth),
-              2: pw.FixedColumnWidth(_col4MorningWidth),
-              3: pw.FixedColumnWidth(_col4EveningWidth),
-            }
-          : const {
-              0: pw.FixedColumnWidth(_col3SrWidth),
-              1: pw.FixedColumnWidth(_col3TagWidth),
-              2: pw.FixedColumnWidth(_col3ShiftWidth),
-            },
+      columnWidths: layout.columnWidths,
       children: tableRows,
     );
   }
@@ -423,21 +735,37 @@ class MilkMatrixPdfExporter {
       height: height,
       alignment: pw.Alignment.center,
       padding: const pw.EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-      child: pw.Text(
-        text,
-        textAlign: pw.TextAlign.center,
-        style: pw.TextStyle(
-          fontSize: 10.5,
-          fontWeight: pw.FontWeight.bold,
-          color: PdfColors.black,
+      child: pw.FittedBox(
+        fit: pw.BoxFit.scaleDown,
+        child: pw.Text(
+          text,
+          textAlign: pw.TextAlign.center,
+          style: pw.TextStyle(
+            fontSize: 10.5,
+            fontWeight: pw.FontWeight.bold,
+            color: PdfColors.black,
+          ),
         ),
       ),
     );
   }
 
-  static pw.Widget _buildDataCell(String text) {
+  /// 1 = above reference (green), -1 = below (red), 0 = no colour.
+  /// Compared at one decimal so it matches the colours on screen.
+  static int _trend(double value, double reference) {
+    return (value * 10).round().compareTo((reference * 10).round());
+  }
+
+  static PdfColor? _trendBg(int trend) =>
+      trend > 0 ? _upBg : (trend < 0 ? _downBg : null);
+
+  static PdfColor _trendText(int trend) =>
+      trend > 0 ? _upText : (trend < 0 ? _downText : PdfColors.black);
+
+  static pw.Widget _buildDataCell(String text, {int trend = 0}) {
     return pw.Container(
       height: _dataRowHeight,
+      color: _trendBg(trend),
       alignment: pw.Alignment.center,
       padding: const pw.EdgeInsets.symmetric(horizontal: 2),
       child: text.isEmpty
@@ -451,31 +779,35 @@ class MilkMatrixPdfExporter {
                 style: pw.TextStyle(
                   fontSize: _dataFontSize,
                   fontWeight: pw.FontWeight.bold,
-                  color: PdfColors.black,
+                  color: _trendText(trend),
                 ),
               ),
             ),
     );
   }
 
-  static pw.Widget _buildTotalCell(String text) {
+  static pw.Widget _buildTotalCell(String text, {int trend = 0}) {
     return pw.Container(
       height: _totalRowHeight,
+      color: _trendBg(trend),
       alignment: pw.Alignment.center,
       padding: const pw.EdgeInsets.symmetric(horizontal: 2),
-      child: pw.FittedBox(
-        fit: pw.BoxFit.scaleDown,
-        child: pw.Text(
-          text,
-          textAlign: pw.TextAlign.center,
-          maxLines: 1,
-          style: pw.TextStyle(
-            fontSize: _dataFontSize,
-            fontWeight: pw.FontWeight.bold,
-            color: PdfColors.black,
-          ),
-        ),
-      ),
+      // An empty FittedBox has zero size and fails layout, so leave blank cells empty.
+      child: text.isEmpty
+          ? pw.SizedBox.shrink()
+          : pw.FittedBox(
+              fit: pw.BoxFit.scaleDown,
+              child: pw.Text(
+                text,
+                textAlign: pw.TextAlign.center,
+                maxLines: 1,
+                style: pw.TextStyle(
+                  fontSize: _dataFontSize,
+                  fontWeight: pw.FontWeight.bold,
+                  color: _trendText(trend),
+                ),
+              ),
+            ),
     );
   }
 
@@ -572,4 +904,99 @@ class MilkReportRecord {
     required this.evening,
     required this.total,
   });
+}
+
+/// A milk value column of the PDF report.
+class MilkPdfColumn {
+  /// Header text; use '\n' for line breaks (e.g. "24-12-26\nMorning").
+  final String header;
+  final double Function(MilkMatrixRow row) valueOf;
+
+  /// When set, each value is coloured against this one: green above, red below
+  /// (compared at one decimal, like the on-screen ledger).
+  final double Function(MilkMatrixRow row)? compareOf;
+
+  /// Reference for the Total row when [compareOf] is set.
+  final double? totalCompareValue;
+
+  const MilkPdfColumn({
+    required this.header,
+    required this.valueOf,
+    this.compareOf,
+    this.totalCompareValue,
+  });
+}
+
+class _PdfRecord {
+  final String tagNumber;
+  final String cattleId;
+  final String cowLabel;
+  final List<double> values;
+
+  /// Per column: 1 above its comparison value, -1 below, 0 not compared.
+  final List<int> trends;
+
+  const _PdfRecord({
+    required this.tagNumber,
+    required this.cattleId,
+    required this.cowLabel,
+    required this.values,
+    required this.trends,
+  });
+}
+
+/// Column set and widths of one half-table (both halves share it).
+class _HalfTableLayout {
+  final bool includeCow;
+  final bool includeTag;
+  final List<String> headers;
+  final double headerRowHeight;
+  final double tableWidth;
+
+  const _HalfTableLayout({
+    required this.includeCow,
+    required this.includeTag,
+    required this.headers,
+    required this.headerRowHeight,
+    this.tableWidth = MilkMatrixPdfExporter._tableWidth,
+  });
+
+  int get columnCount =>
+      1 + (includeCow ? 1 : 0) + (includeTag ? 1 : 0) + headers.length;
+
+  Map<int, pw.TableColumnWidth> get columnWidths {
+    final bool isHalfTable = tableWidth == MilkMatrixPdfExporter._tableWidth;
+
+    // Original layouts (Sr No + Tag + one or two milk columns) are kept exactly.
+    if (isHalfTable && !includeCow && includeTag && headers.length == 1) {
+      return const {
+        0: pw.FixedColumnWidth(MilkMatrixPdfExporter._col3SrWidth),
+        1: pw.FixedColumnWidth(MilkMatrixPdfExporter._col3TagWidth),
+        2: pw.FixedColumnWidth(MilkMatrixPdfExporter._col3ShiftWidth),
+      };
+    }
+    if (isHalfTable && !includeCow && includeTag && headers.length == 2) {
+      return const {
+        0: pw.FixedColumnWidth(MilkMatrixPdfExporter._col4SrWidth),
+        1: pw.FixedColumnWidth(MilkMatrixPdfExporter._col4TagWidth),
+        2: pw.FixedColumnWidth(MilkMatrixPdfExporter._col4MorningWidth),
+        3: pw.FixedColumnWidth(MilkMatrixPdfExporter._col4EveningWidth),
+      };
+    }
+
+    final widths = <double>[
+      MilkMatrixPdfExporter._col4SrWidth,
+      if (includeCow) MilkMatrixPdfExporter._cowColWidth,
+      if (includeTag) MilkMatrixPdfExporter._col4TagWidth,
+    ];
+    final double used = widths.fold(0.0, (a, b) => a + b);
+    final double each = headers.isEmpty
+        ? 0.0
+        : (tableWidth - used) / headers.length;
+    widths.addAll(List<double>.filled(headers.length, each));
+
+    return {
+      for (int i = 0; i < widths.length; i++) i: pw.FixedColumnWidth(widths[i]),
+    };
+  }
 }
