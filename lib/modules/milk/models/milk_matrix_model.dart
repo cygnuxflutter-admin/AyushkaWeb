@@ -13,7 +13,9 @@ class MilkMatrixResponseModel {
   factory MilkMatrixResponseModel.fromJson(Map<String, dynamic> json) {
     final rawData = json['data'] is Map<String, dynamic>
         ? json['data'] as Map<String, dynamic>
-        : (json['data'] is Map ? Map<String, dynamic>.from(json['data'] as Map) : <String, dynamic>{});
+        : (json['data'] is Map
+              ? Map<String, dynamic>.from(json['data'] as Map)
+              : <String, dynamic>{});
 
     return MilkMatrixResponseModel(
       success: json['success'] == true,
@@ -55,7 +57,9 @@ class MilkMatrixData {
     if (json['columns'] is List) {
       for (final c in json['columns'] as List) {
         if (c is Map) {
-          parsedCols.add(MilkMatrixColumn.fromJson(Map<String, dynamic>.from(c)));
+          parsedCols.add(
+            MilkMatrixColumn.fromJson(Map<String, dynamic>.from(c)),
+          );
         }
       }
     }
@@ -78,13 +82,18 @@ class MilkMatrixData {
         fallbackRows: parsedRows,
       );
     } else {
-      parsedSummary = MilkMatrixSummary.computeFromRows(parsedRows, parsedDates);
+      parsedSummary = MilkMatrixSummary.computeFromRows(
+        parsedRows,
+        parsedDates,
+      );
     }
 
     return MilkMatrixData(
       startDate: json['startDate']?.toString() ?? '',
       endDate: json['endDate']?.toString() ?? '',
-      totalDays: _toInt(json['totalDays']) != 0 ? _toInt(json['totalDays']) : parsedDates.length,
+      totalDays: _toInt(json['totalDays']) != 0
+          ? _toInt(json['totalDays'])
+          : parsedDates.length,
       dates: parsedDates,
       columns: parsedCols,
       rows: parsedRows,
@@ -134,7 +143,8 @@ class MilkMatrixColumn {
     }
     return MilkMatrixColumn(
       date: json['date']?.toString() ?? '',
-      displayDate: json['displayDate']?.toString() ?? json['date']?.toString() ?? '',
+      displayDate:
+          json['displayDate']?.toString() ?? json['date']?.toString() ?? '',
       shifts: sList.isNotEmpty ? sList : const ['morning', 'evening'],
     );
   }
@@ -164,7 +174,9 @@ class MilkMatrixRow {
       final rawEntries = json['entries'] as Map;
       rawEntries.forEach((key, val) {
         if (val is Map) {
-          entryMap[key.toString()] = MilkMatrixShiftEntry.fromJson(Map<String, dynamic>.from(val));
+          entryMap[key.toString()] = MilkMatrixShiftEntry.fromJson(
+            Map<String, dynamic>.from(val),
+          );
         }
       });
     }
@@ -178,7 +190,8 @@ class MilkMatrixRow {
       cowId: json['cowId']?.toString() ?? json['_id']?.toString() ?? '',
       cattleId: json['cattleId']?.toString() ?? '',
       tagId: json['tag_id']?.toString() ?? json['tagId']?.toString() ?? '',
-      calfName: json['calf_name']?.toString() ?? json['calfName']?.toString() ?? '',
+      calfName:
+          json['calf_name']?.toString() ?? json['calfName']?.toString() ?? '',
       totalMilk: computedTotal,
       entries: entryMap,
     );
@@ -187,6 +200,13 @@ class MilkMatrixRow {
   /// Get entry for a specific date, returning a zero-value entry if not present
   MilkMatrixShiftEntry getEntryForDate(String date) {
     return entries[date] ?? const MilkMatrixShiftEntry();
+  }
+
+  /// Average morning / evening / total across [dates].
+  /// Each shift is averaged only over the days on which that shift recorded milk,
+  /// so days with no milk do not pull the average down.
+  MilkMatrixShiftEntry getAverageEntry(List<String> dates) {
+    return MilkMatrixShiftEntry.averageOf(dates.map(getEntryForDate));
   }
 
   /// Checks if row matches a search keyword (cattleId, tagId, or calfName)
@@ -242,6 +262,33 @@ class MilkMatrixShiftEntry {
   }
 
   bool get isZero => morning == 0 && evening == 0 && total == 0;
+
+  /// Averages each shift only over the entries where that shift is above zero.
+  static MilkMatrixShiftEntry averageOf(
+    Iterable<MilkMatrixShiftEntry> entries,
+  ) {
+    double mSum = 0, eSum = 0, tSum = 0;
+    int mDays = 0, eDays = 0, tDays = 0;
+    for (final e in entries) {
+      if (e.morning > 0) {
+        mSum += e.morning;
+        mDays++;
+      }
+      if (e.evening > 0) {
+        eSum += e.evening;
+        eDays++;
+      }
+      if (e.total > 0) {
+        tSum += e.total;
+        tDays++;
+      }
+    }
+    return MilkMatrixShiftEntry(
+      morning: mDays == 0 ? 0.0 : mSum / mDays,
+      evening: eDays == 0 ? 0.0 : eSum / eDays,
+      total: tDays == 0 ? 0.0 : tSum / tDays,
+    );
+  }
 }
 
 /// Summary metrics for the filtered date range
@@ -266,13 +313,17 @@ class MilkMatrixSummary {
       final rawDayWise = json['dayWiseTotals'] as Map;
       rawDayWise.forEach((key, val) {
         if (val is Map) {
-          dayTotals[key.toString()] = MilkMatrixShiftEntry.fromJson(Map<String, dynamic>.from(val));
+          dayTotals[key.toString()] = MilkMatrixShiftEntry.fromJson(
+            Map<String, dynamic>.from(val),
+          );
         }
       });
     }
 
     // If day totals were missing, calculate them from rows
-    if (dayTotals.isEmpty && fallbackDates.isNotEmpty && fallbackRows.isNotEmpty) {
+    if (dayTotals.isEmpty &&
+        fallbackDates.isNotEmpty &&
+        fallbackRows.isNotEmpty) {
       for (final date in fallbackDates) {
         double mSum = 0;
         double eSum = 0;
@@ -366,13 +417,15 @@ enum MilkSortColumnType {
   dateEvening,
   dateTotal,
   dailyVariance,
+  averageMorning,
+  averageEvening,
+  averageTotal,
+  previousDayMorning,
+  previousDayEvening,
+  previousDayTotal,
 }
 
-enum SortDirection {
-  ascending,
-  descending,
-  none,
-}
+enum SortDirection { ascending, descending, none }
 
 class MilkMatrixSortConfig {
   final MilkSortColumnType columnType;
@@ -385,10 +438,7 @@ class MilkMatrixSortConfig {
     this.direction = SortDirection.ascending,
   });
 
-  bool isCurrent({
-    required MilkSortColumnType type,
-    String? targetDate,
-  }) {
+  bool isCurrent({required MilkSortColumnType type, String? targetDate}) {
     if (columnType != type) return false;
     if (date != null || targetDate != null) {
       return date == targetDate;
@@ -424,10 +474,18 @@ class MilkMatrixSortConfig {
 /// "001" vs "03" vs "05" vs "10" sorts correctly numerically
 int naturalCompare(String a, String b) {
   final reg = RegExp(r'(\d+)|(\D+)');
-  final matchesA = reg.allMatches(a.toLowerCase()).map((m) => m.group(0)!).toList();
-  final matchesB = reg.allMatches(b.toLowerCase()).map((m) => m.group(0)!).toList();
+  final matchesA = reg
+      .allMatches(a.toLowerCase())
+      .map((m) => m.group(0)!)
+      .toList();
+  final matchesB = reg
+      .allMatches(b.toLowerCase())
+      .map((m) => m.group(0)!)
+      .toList();
 
-  final minLen = matchesA.length < matchesB.length ? matchesA.length : matchesB.length;
+  final minLen = matchesA.length < matchesB.length
+      ? matchesA.length
+      : matchesB.length;
   for (int i = 0; i < minLen; i++) {
     final tokenA = matchesA[i];
     final tokenB = matchesB[i];

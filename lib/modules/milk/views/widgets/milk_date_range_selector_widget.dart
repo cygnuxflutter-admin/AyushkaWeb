@@ -7,6 +7,7 @@ import 'package:ayushka/app/core/values/app_colors.dart';
 import 'package:ayushka/app/core/widgets/custom_loader.dart';
 import 'package:ayushka/app/data/models/shed_model.dart';
 import '../../controllers/milk_summary_controller.dart';
+import '../../models/milk_ledger_column.dart';
 import 'custom_date_range_picker_dialog.dart';
 
 /// Top Controls Bar featuring the Luxury Interactive Date Range Selector,
@@ -14,10 +15,7 @@ import 'custom_date_range_picker_dialog.dart';
 class MilkDateRangeSelectorWidget extends StatelessWidget {
   final MilkSummaryController controller;
 
-  const MilkDateRangeSelectorWidget({
-    super.key,
-    required this.controller,
-  });
+  const MilkDateRangeSelectorWidget({super.key, required this.controller});
 
   @override
   Widget build(BuildContext context) {
@@ -60,9 +58,17 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                     tooltip: 'Previous Period',
                     visualDensity: VisualDensity.compact,
                     style: IconButton.styleFrom(
-                      backgroundColor: isDark ? AppColors.cardDark : AppColors.backgroundLight,
-                      side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      backgroundColor: isDark
+                          ? AppColors.cardDark
+                          : AppColors.backgroundLight,
+                      side: BorderSide(
+                        color: isDark
+                            ? AppColors.borderDark
+                            : AppColors.borderLight,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                     onPressed: controller.shiftPreviousPeriod,
                   ),
@@ -78,12 +84,22 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                     final canNext = controller.canShiftNext;
                     return IconButton(
                       icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                      tooltip: canNext ? 'Next Period' : 'Already at current period',
+                      tooltip: canNext
+                          ? 'Next Period'
+                          : 'Already at current period',
                       visualDensity: VisualDensity.compact,
                       style: IconButton.styleFrom(
-                        backgroundColor: isDark ? AppColors.cardDark : AppColors.backgroundLight,
-                        side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        backgroundColor: isDark
+                            ? AppColors.cardDark
+                            : AppColors.backgroundLight,
+                        side: BorderSide(
+                          color: isDark
+                              ? AppColors.borderDark
+                              : AppColors.borderLight,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                       onPressed: canNext ? controller.shiftNextPeriod : null,
                     );
@@ -119,14 +135,18 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: 13,
-                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                      color: isDark
+                          ? AppColors.textPrimaryDark
+                          : AppColors.textPrimaryLight,
                     ),
                     decoration: InputDecoration(
                       hintText: 'Search cow (001, Tag 01, Gauri)...',
                       hintStyle: TextStyle(
                         fontFamily: 'Poppins',
                         fontSize: 12,
-                        color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                        color: isDark
+                            ? AppColors.textMutedDark
+                            : AppColors.textMutedLight,
                       ),
                       prefixIcon: const Icon(
                         PhosphorIconsRegular.magnifyingGlass,
@@ -134,26 +154,36 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                         color: AppColors.primary,
                       ),
                       suffixIcon: Obx(() {
-                        if (controller.searchQuery.value.isEmpty) return const SizedBox.shrink();
+                        if (controller.searchQuery.value.isEmpty)
+                          return const SizedBox.shrink();
                         return IconButton(
                           icon: const Icon(Icons.clear_rounded, size: 16),
                           tooltip: 'Clear search',
                           onPressed: () => controller.searchQuery.value = '',
                         );
                       }),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 0,
+                      ),
                       filled: true,
-                      fillColor: isDark ? AppColors.cardDark : AppColors.backgroundLight,
+                      fillColor: isDark
+                          ? AppColors.cardDark
+                          : AppColors.backgroundLight,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
                         borderSide: BorderSide(
-                          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                          color: isDark
+                              ? AppColors.borderDark
+                              : AppColors.borderLight,
                         ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
                         borderSide: BorderSide(
-                          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                          color: isDark
+                              ? AppColors.borderDark
+                              : AppColors.borderLight,
                         ),
                       ),
                       focusedBorder: OutlineInputBorder(
@@ -181,10 +211,14 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                       height: 38,
                       padding: const EdgeInsets.all(2.5),
                       decoration: BoxDecoration(
-                        color: isDark ? AppColors.cardDark : AppColors.backgroundLight,
+                        color: isDark
+                            ? AppColors.cardDark
+                            : AppColors.backgroundLight,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                          color: isDark
+                              ? AppColors.borderDark
+                              : AppColors.borderLight,
                         ),
                       ),
                       child: Row(
@@ -194,16 +228,20 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                             label: 'Daily Totals',
                             icon: PhosphorIconsRegular.chartBar,
                             isSelected: isDaily,
-                            tooltip: 'Fit 7 days on screen (1 column per day, zero horizontal scroll)',
-                            onTap: () => controller.setMatrixViewMode('total_only'),
+                            tooltip:
+                                'Fit 7 days on screen (1 column per day, zero horizontal scroll)',
+                            onTap: () =>
+                                controller.setMatrixViewMode('total_only'),
                             isDark: isDark,
                           ),
                           _buildModePill(
                             label: 'All Shifts',
                             icon: PhosphorIconsRegular.clockAfternoon,
                             isSelected: !isDaily,
-                            tooltip: 'Detailed breakdown (Morning, Evening, Total)',
-                            onTap: () => controller.setMatrixViewMode('all_shifts'),
+                            tooltip:
+                                'Detailed breakdown (Morning, Evening, Total)',
+                            onTap: () =>
+                                controller.setMatrixViewMode('all_shifts'),
                             isDark: isDark,
                           ),
                         ],
@@ -221,7 +259,9 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                       child: OutlinedButton.icon(
                         onPressed: controller.toggleKpiCards,
                         icon: Icon(
-                          showCards ? PhosphorIconsRegular.eyeSlash : PhosphorIconsRegular.eye,
+                          showCards
+                              ? PhosphorIconsRegular.eyeSlash
+                              : PhosphorIconsRegular.eye,
                           size: 16,
                         ),
                         label: Text(
@@ -234,12 +274,19 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                         ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: showCards
-                              ? (isDark ? Colors.white70 : AppColors.textPrimaryLight)
+                              ? (isDark
+                                    ? Colors.white70
+                                    : AppColors.textPrimaryLight)
                               : AppColors.primary,
                           side: BorderSide(
-                            color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                            color: isDark
+                                ? AppColors.borderDark
+                                : AppColors.borderLight,
                           ),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -267,9 +314,14 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.primary,
                         side: BorderSide(
-                          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                          color: isDark
+                              ? AppColors.borderDark
+                              : AppColors.borderLight,
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -277,10 +329,21 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                     );
                   }),
 
-                  // PDF Shift Selection Toggles (Morning / Evening) + Download PDF Button
+                  // Column chooser (preview + PDF)
+                  _buildColumnsMenu(isDark),
+
+                  // Morning / Evening shortcuts: tick or untick all their columns at once
                   Obx(() {
-                    final bool morningOn = controller.exportIncludeMorning.value;
-                    final bool eveningOn = controller.exportIncludeEvening.value;
+                    // Touch the reactive sources so the shortcuts follow every change.
+                    controller.hiddenColumnKeys.length;
+                    controller.matrixViewMode.value;
+                    controller.rawMatrixData.value;
+                    final bool morningOn = controller.isShiftSelected(
+                      MilkLedgerShift.morning,
+                    );
+                    final bool eveningOn = controller.isShiftSelected(
+                      MilkLedgerShift.evening,
+                    );
                     return Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -288,7 +351,9 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                           label: 'Morning',
                           isSelected: morningOn,
                           icon: PhosphorIconsRegular.sunHorizon,
-                          onTap: controller.toggleExportMorning,
+                          onTap: () => controller.toggleShiftColumns(
+                            MilkLedgerShift.morning,
+                          ),
                           isDark: isDark,
                         ),
                         const SizedBox(width: 6),
@@ -296,7 +361,9 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                           label: 'Evening',
                           isSelected: eveningOn,
                           icon: PhosphorIconsRegular.moonStars,
-                          onTap: controller.toggleExportEvening,
+                          onTap: () => controller.toggleShiftColumns(
+                            MilkLedgerShift.evening,
+                          ),
                           isDark: isDark,
                         ),
                       ],
@@ -314,7 +381,9 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                               height: 15,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
                               ),
                             )
                           : const Icon(PhosphorIconsRegular.filePdf, size: 17),
@@ -327,10 +396,15 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                         ),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2E6930), // Excel theme emerald
+                        backgroundColor: const Color(
+                          0xFF2E6930,
+                        ), // Excel theme emerald
                         foregroundColor: Colors.white,
                         elevation: 1,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -353,7 +427,11 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
     return Obx(() {
       final s = DateFormat('dd MMM yyyy').format(controller.startDate.value);
       final e = DateFormat('dd MMM yyyy').format(controller.endDate.value);
-      final days = controller.endDate.value.difference(controller.startDate.value).inDays + 1;
+      final days =
+          controller.endDate.value
+              .difference(controller.startDate.value)
+              .inDays +
+          1;
 
       return InkWell(
         onTap: () => _openCustomCalendarDialog(context),
@@ -397,7 +475,9 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                   fontFamily: 'Poppins',
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                  color: isDark
+                      ? AppColors.textPrimaryDark
+                      : AppColors.textPrimaryLight,
                 ),
               ),
               const SizedBox(width: 8),
@@ -421,7 +501,9 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
               Icon(
                 Icons.arrow_drop_down_rounded,
                 size: 20,
-                color: isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight,
+                color: isDark
+                    ? AppColors.textMutedDark
+                    : AppColors.textSecondaryLight,
               ),
             ],
           ),
@@ -462,7 +544,9 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
               color: isSelected
                   ? Colors.white
-                  : (isDark ? AppColors.textSecondaryDark : AppColors.textPrimaryLight),
+                  : (isDark
+                        ? AppColors.textSecondaryDark
+                        : AppColors.textPrimaryLight),
             ),
           ),
         ),
@@ -487,9 +571,7 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: isSelected
-                ? AppColors.primary
-                : Colors.transparent,
+            color: isSelected ? AppColors.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             boxShadow: isSelected
                 ? [
@@ -509,7 +591,9 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                 size: 14,
                 color: isSelected
                     ? Colors.white
-                    : (isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight),
+                    : (isDark
+                          ? AppColors.textMutedDark
+                          : AppColors.textSecondaryLight),
               ),
               const SizedBox(width: 5),
               Text(
@@ -520,7 +604,9 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   color: isSelected
                       ? Colors.white
-                      : (isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight),
+                      : (isDark
+                            ? AppColors.textMutedDark
+                            : AppColors.textSecondaryLight),
                 ),
               ),
             ],
@@ -528,6 +614,180 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  // ===========================================================================
+  // COLUMNS MENU: TICK / UNTICK PREVIEW COLUMNS (ALSO DECIDES PDF COLUMNS)
+  // ===========================================================================
+  Widget _buildColumnsMenu(bool isDark) {
+    final mutedColor = isDark
+        ? AppColors.textMutedDark
+        : AppColors.textSecondaryLight;
+    final textColor = isDark
+        ? AppColors.textPrimaryDark
+        : AppColors.textPrimaryLight;
+
+    return Obx(() {
+      // Rebuild (and refresh the open menu) whenever the selection or data changes.
+      controller.hiddenColumnKeys.length;
+      controller.matrixViewMode.value;
+      controller.previousDayRows.value;
+      final columns = controller.availableColumns;
+      final visibleCount = columns
+          .where((c) => !controller.isColumnHidden(c.key))
+          .length;
+      final int pdfSelected = controller.selectedDataColumnCount;
+      final int pdfMax = controller.pdfMaxDataColumns;
+      final bool pdfOver = pdfSelected > pdfMax;
+
+      final List<Widget> items = [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+          child: Text(
+            'SHOW COLUMNS',
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+              color: mutedColor,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextButton(
+                onPressed: controller.showAllColumns,
+                child: const Text(
+                  'Select all',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 24),
+              TextButton(
+                onPressed: controller.hideAllColumns,
+                style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                child: const Text(
+                  'Clear all',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+          child: Text(
+            pdfOver
+                ? 'PDF: single table ($pdfSelected columns)'
+                : 'PDF: side by side ($pdfSelected / $pdfMax columns)',
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: pdfOver ? mutedColor : AppColors.primary,
+            ),
+          ),
+        ),
+        const Divider(height: 1),
+      ];
+
+      String? lastGroup;
+      for (final col in columns) {
+        if (col.group != lastGroup) {
+          lastGroup = col.group;
+          items.add(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
+              child: Text(
+                col.group,
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: mutedColor,
+                ),
+              ),
+            ),
+          );
+        }
+        items.add(
+          CheckboxMenuButton(
+            value: !controller.isColumnHidden(col.key),
+            closeOnActivate: false,
+            onChanged: (_) => controller.toggleColumn(col.key),
+            child: Text(
+              col.label,
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 12.5,
+                color: textColor,
+              ),
+            ),
+          ),
+        );
+      }
+
+      return MenuAnchor(
+        style: MenuStyle(
+          maximumSize: const WidgetStatePropertyAll(Size(300, 420)),
+          backgroundColor: WidgetStatePropertyAll(
+            isDark ? AppColors.cardDark : Colors.white,
+          ),
+        ),
+        menuChildren: items,
+        builder: (context, menuController, _) {
+          return Tooltip(
+            message: 'Choose which columns appear in the preview and the PDF',
+            child: OutlinedButton.icon(
+              onPressed: columns.isEmpty
+                  ? null
+                  : () => menuController.isOpen
+                        ? menuController.close()
+                        : menuController.open(),
+              icon: const Icon(
+                PhosphorIconsRegular.slidersHorizontal,
+                size: 16,
+              ),
+              label: Text(
+                'Columns ($visibleCount/${columns.length})',
+                style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: isDark
+                    ? Colors.white70
+                    : AppColors.textPrimaryLight,
+                side: BorderSide(
+                  color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    });
   }
 
   Widget _buildShiftToggleButton({
@@ -539,8 +799,8 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
   }) {
     return Tooltip(
       message: isSelected
-          ? '$label shift included in PDF (click to turn OFF)'
-          : '$label shift excluded from PDF (click to turn ON)',
+          ? 'All $label columns shown in preview & PDF (click to hide them)'
+          : 'Show all $label columns in preview & PDF',
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(10),
@@ -567,7 +827,9 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                 size: 15,
                 color: isSelected
                     ? Colors.white
-                    : (isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight),
+                    : (isDark
+                          ? AppColors.textMutedDark
+                          : AppColors.textSecondaryLight),
               ),
               const SizedBox(width: 5),
               Text(
@@ -578,7 +840,9 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   color: isSelected
                       ? Colors.white
-                      : (isDark ? AppColors.textSecondaryDark : AppColors.textPrimaryLight),
+                      : (isDark
+                            ? AppColors.textSecondaryDark
+                            : AppColors.textPrimaryLight),
                 ),
               ),
             ],
@@ -604,15 +868,15 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
         final String name = shed.shedName.trim();
         final String label =
             (name.isNotEmpty && name.toUpperCase() != value.toUpperCase())
-                ? '$value - $name'
-                : value;
+            ? '$value - $name'
+            : value;
         shedLabels[value] = label;
       }
 
       final String? activeValue =
           (selected != null && shedLabels.containsKey(selected))
-              ? selected
-              : null;
+          ? selected
+          : null;
 
       return Container(
         height: 40,
@@ -637,7 +901,9 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
               size: 16,
               color: isFiltered
                   ? AppColors.primary
-                  : (isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight),
+                  : (isDark
+                        ? AppColors.textMutedDark
+                        : AppColors.textSecondaryLight),
             ),
             const SizedBox(width: 8),
             DropdownButtonHideUnderline(
@@ -650,7 +916,9 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                   size: 20,
                   color: isFiltered
                       ? AppColors.primary
-                      : (isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight),
+                      : (isDark
+                            ? AppColors.textMutedDark
+                            : AppColors.textSecondaryLight),
                 ),
                 dropdownColor: isDark ? AppColors.surfaceDark : Colors.white,
                 borderRadius: BorderRadius.circular(10),
@@ -660,7 +928,9 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                   fontWeight: isFiltered ? FontWeight.w600 : FontWeight.w500,
                   color: isFiltered
                       ? AppColors.primary
-                      : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight),
+                      : (isDark
+                            ? AppColors.textPrimaryDark
+                            : AppColors.textPrimaryLight),
                 ),
                 items: [
                   const DropdownMenuItem<String?>(

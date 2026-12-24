@@ -7,6 +7,7 @@ import 'package:ayushka/app/data/services/session_manager.dart';
 import 'package:ayushka/app/data/services/storage_service.dart';
 import 'package:ayushka/app/data/models/shed_model.dart';
 import 'package:ayushka/app/data/models/user_model.dart';
+import '../models/milk_ledger_column.dart';
 import '../models/milk_matrix_model.dart';
 import '../services/milk_api_service.dart';
 import '../utils/milk_matrix_pdf_exporter.dart';
@@ -17,18 +18,21 @@ class MilkSummaryController extends GetxController {
     MilkApiService? apiService,
     GaushalaSessionService? gaushalaService,
     StorageService? storageService,
-  })  : _apiService = apiService ??
-            (Get.isRegistered<MilkApiService>()
-                ? Get.find<MilkApiService>()
-                : Get.put(MilkApiService())),
-        _gaushalaService = gaushalaService ??
-            (Get.isRegistered<GaushalaSessionService>()
-                ? Get.find<GaushalaSessionService>()
-                : Get.put(GaushalaSessionService())),
-        _storageService = storageService ??
-            (Get.isRegistered<StorageService>()
-                ? Get.find<StorageService>()
-                : Get.put(StorageService()));
+  }) : _apiService =
+           apiService ??
+           (Get.isRegistered<MilkApiService>()
+               ? Get.find<MilkApiService>()
+               : Get.put(MilkApiService())),
+       _gaushalaService =
+           gaushalaService ??
+           (Get.isRegistered<GaushalaSessionService>()
+               ? Get.find<GaushalaSessionService>()
+               : Get.put(GaushalaSessionService())),
+       _storageService =
+           storageService ??
+           (Get.isRegistered<StorageService>()
+               ? Get.find<StorageService>()
+               : Get.put(StorageService()));
 
   final MilkApiService _apiService;
   final GaushalaSessionService _gaushalaService;
@@ -47,7 +51,8 @@ class MilkSummaryController extends GetxController {
   final Rx<DateTime> startDate = DateTime.now().obs;
   final Rx<DateTime> endDate = DateTime.now().obs;
 
-  String get startDateFormatted => DateFormat('yyyy-MM-dd').format(startDate.value);
+  String get startDateFormatted =>
+      DateFormat('yyyy-MM-dd').format(startDate.value);
   String get endDateFormatted => DateFormat('yyyy-MM-dd').format(endDate.value);
 
   String get dateRangeDisplay {
@@ -87,7 +92,9 @@ class MilkSummaryController extends GetxController {
   }
 
   void toggleMatrixViewMode() {
-    matrixViewMode.value = matrixViewMode.value == 'all_shifts' ? 'total_only' : 'all_shifts';
+    matrixViewMode.value = matrixViewMode.value == 'all_shifts'
+        ? 'total_only'
+        : 'all_shifts';
   }
 
   /// Toggle for KPI metric cards to save vertical screen space
@@ -222,7 +229,8 @@ class MilkSummaryController extends GetxController {
     if (diffDays > 30) {
       CustomSnackbar.showWarning(
         title: 'Date Range Exceeded',
-        message: 'Date range cannot exceed 30 days (Selected $diffDays days). Please select a range of 30 days or fewer.',
+        message:
+            'Date range cannot exceed 30 days (Selected $diffDays days). Please select a range of 30 days or fewer.',
       );
       return false;
     }
@@ -255,10 +263,9 @@ class MilkSummaryController extends GetxController {
   }
 
   void setShedNumber(String? shedNumber) {
-    final String? normalized =
-        (shedNumber == null || shedNumber.trim().isEmpty)
-            ? null
-            : shedNumber.trim();
+    final String? normalized = (shedNumber == null || shedNumber.trim().isEmpty)
+        ? null
+        : shedNumber.trim();
     if (selectedShedNumber.value == normalized) return;
     selectedShedNumber.value = normalized;
     fetchMatrixData();
@@ -295,6 +302,7 @@ class MilkSummaryController extends GetxController {
         shedNumber: selectedShedNumber.value,
       );
 
+      await _loadPreviousDayData(res);
       rawMatrixData.value = res;
     } catch (e) {
       final cleanMsg = e.toString().replaceFirst('Exception: ', '');
@@ -309,6 +317,92 @@ class MilkSummaryController extends GetxController {
   }
 
   // ---------------------------------------------------------------------------
+  // PREVIOUS DAY (YESTERDAY) COMPARISON DATA
+  // ---------------------------------------------------------------------------
+  /// Rows of the day before today, keyed by cow. Null when they could not be loaded.
+  final Rxn<Map<String, MilkMatrixRow>> previousDayRows =
+      Rxn<Map<String, MilkMatrixRow>>();
+
+  /// The day before today (yyyy-MM-dd), independent of the selected range.
+  String get previousDayDate {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return DateFormat(
+      'yyyy-MM-dd',
+    ).format(today.subtract(const Duration(days: 1)));
+  }
+
+  String get previousDayDisplay {
+    try {
+      return DateFormat('dd MMM yyyy').format(DateTime.parse(previousDayDate));
+    } catch (_) {
+      return previousDayDate;
+    }
+  }
+
+  static String _rowKey(MilkMatrixRow row) => row.cowId.isNotEmpty
+      ? row.cowId
+      : (row.cattleId.isNotEmpty ? row.cattleId : row.tagId);
+
+  /// Uses the main response when it already covers the previous day,
+  /// otherwise fetches that single day with the same filters.
+  Future<void> _loadPreviousDayData(MilkMatrixData mainData) async {
+    // The comparison columns are only offered for a date range.
+    if (mainData.dates.length < 2) {
+      previousDayRows.value = null;
+      return;
+    }
+    final String day = previousDayDate;
+    MilkMatrixData? source;
+    if (mainData.dates.contains(day)) {
+      source = mainData;
+    } else {
+      try {
+        source = await _apiService.getMilkMatrix(
+          startDate: day,
+          endDate: day,
+          gaushalaId: currentGaushalaId.isNotEmpty ? currentGaushalaId : null,
+          includeAllCows: true,
+          shedNumber: selectedShedNumber.value,
+        );
+      } catch (_) {
+        source = null;
+      }
+    }
+    previousDayRows.value = source == null
+        ? null
+        : {for (final r in source.rows) _rowKey(r): r};
+  }
+
+  /// Previous-day entry for a cow, or null if that day's data is unavailable.
+  MilkMatrixShiftEntry? previousDayEntryFor(MilkMatrixRow row) {
+    final map = previousDayRows.value;
+    if (map == null) return null;
+    return map[_rowKey(row)]?.getEntryForDate(previousDayDate) ??
+        const MilkMatrixShiftEntry();
+  }
+
+  /// Previous-day totals across the currently visible (filtered) rows.
+  MilkMatrixShiftEntry? get previousDayTotals {
+    if (previousDayRows.value == null) return null;
+    double m = 0, e = 0, t = 0;
+    for (final row in filteredAndSortedRows) {
+      final entry = previousDayEntryFor(row)!;
+      m += entry.morning;
+      e += entry.evening;
+      t += entry.total;
+    }
+    return MilkMatrixShiftEntry(morning: m, evening: e, total: t);
+  }
+
+  /// Herd-level average per day across the selected range (days with milk only).
+  MilkMatrixShiftEntry get averageDayTotals {
+    final dates = rawMatrixData.value?.dates ?? const <String>[];
+    final summary = activeSummary;
+    return MilkMatrixShiftEntry.averageOf(dates.map(summary.getDayTotal));
+  }
+
+  // ---------------------------------------------------------------------------
   // SORTING CONTROLLER LOGIC
   // ---------------------------------------------------------------------------
   void toggleSort(MilkSortColumnType type, {String? targetDate}) {
@@ -316,23 +410,25 @@ class MilkSummaryController extends GetxController {
 
     if (current.isCurrent(type: type, targetDate: targetDate)) {
       if (current.direction == SortDirection.ascending) {
-        sortConfig.value = current.copyWith(direction: SortDirection.descending);
+        sortConfig.value = current.copyWith(
+          direction: SortDirection.descending,
+        );
       } else if (current.direction == SortDirection.descending) {
         sortConfig.value = current.copyWith(direction: SortDirection.ascending);
       } else {
         sortConfig.value = current.copyWith(direction: SortDirection.ascending);
       }
     } else {
-      final bool defaultDesc = (type == MilkSortColumnType.totalMilk ||
-          type == MilkSortColumnType.dailyVariance ||
-          type == MilkSortColumnType.dateMorning ||
-          type == MilkSortColumnType.dateEvening ||
-          type == MilkSortColumnType.dateTotal);
+      // Every milk column starts highest-first; Cow and Tag start A-Z.
+      final bool defaultDesc =
+          type != MilkSortColumnType.cow && type != MilkSortColumnType.tag;
 
       sortConfig.value = MilkMatrixSortConfig(
         columnType: type,
         date: targetDate,
-        direction: defaultDesc ? SortDirection.descending : SortDirection.ascending,
+        direction: defaultDesc
+            ? SortDirection.descending
+            : SortDirection.ascending,
       );
     }
   }
@@ -345,11 +441,35 @@ class MilkSummaryController extends GetxController {
     if (data == null) return const [];
 
     // 1. Search Filter
-    List<MilkMatrixRow> list = data.rows.where((row) => row.matchesSearch(searchQuery.value)).toList();
+    List<MilkMatrixRow> list = data.rows
+        .where((row) => row.matchesSearch(searchQuery.value))
+        .toList();
 
     // 2. Multi-column Sort
     final sort = sortConfig.value;
     final isAsc = sort.direction == SortDirection.ascending;
+
+    // Average / previous-day values are computed once per cow, not per comparison.
+    final bool byAverage =
+        sort.columnType == MilkSortColumnType.averageMorning ||
+        sort.columnType == MilkSortColumnType.averageEvening ||
+        sort.columnType == MilkSortColumnType.averageTotal;
+    final bool byPreviousDay =
+        sort.columnType == MilkSortColumnType.previousDayMorning ||
+        sort.columnType == MilkSortColumnType.previousDayEvening ||
+        sort.columnType == MilkSortColumnType.previousDayTotal;
+    final Map<MilkMatrixRow, MilkMatrixShiftEntry> entryCache = {
+      if (byAverage)
+        for (final row in list) row: row.getAverageEntry(data.dates),
+      if (byPreviousDay)
+        for (final row in list)
+          row: previousDayEntryFor(row) ?? const MilkMatrixShiftEntry(),
+    };
+    double cached(MilkMatrixRow row, MilkLedgerShift shift) =>
+        MilkLedgerColumn.shiftValue(
+          entryCache[row] ?? const MilkMatrixShiftEntry(),
+          shift,
+        );
 
     list.sort((a, b) {
       int cmp = 0;
@@ -391,6 +511,27 @@ class MilkSummaryController extends GetxController {
             cmp = valA.compareTo(valB);
           }
           break;
+        case MilkSortColumnType.averageMorning:
+        case MilkSortColumnType.previousDayMorning:
+          cmp = cached(
+            a,
+            MilkLedgerShift.morning,
+          ).compareTo(cached(b, MilkLedgerShift.morning));
+          break;
+        case MilkSortColumnType.averageEvening:
+        case MilkSortColumnType.previousDayEvening:
+          cmp = cached(
+            a,
+            MilkLedgerShift.evening,
+          ).compareTo(cached(b, MilkLedgerShift.evening));
+          break;
+        case MilkSortColumnType.averageTotal:
+        case MilkSortColumnType.previousDayTotal:
+          cmp = cached(
+            a,
+            MilkLedgerShift.total,
+          ).compareTo(cached(b, MilkLedgerShift.total));
+          break;
       }
       return isAsc ? cmp : -cmp;
     });
@@ -407,7 +548,10 @@ class MilkSummaryController extends GetxController {
 
     // If search filter is active, recompute summary for visible rows
     if (searchQuery.value.trim().isNotEmpty) {
-      return MilkMatrixSummary.computeFromRows(filteredAndSortedRows, data.dates);
+      return MilkMatrixSummary.computeFromRows(
+        filteredAndSortedRows,
+        data.dates,
+      );
     }
 
     return data.summary;
@@ -493,8 +637,11 @@ class MilkSummaryController extends GetxController {
     }
   }
 
-  double get todayTotalYield => latestDate != null ? activeSummary.getDayTotal(latestDate!).total : 0.0;
-  double get yesterdayTotalYield => previousDate != null ? activeSummary.getDayTotal(previousDate!).total : 0.0;
+  double get todayTotalYield =>
+      latestDate != null ? activeSummary.getDayTotal(latestDate!).total : 0.0;
+  double get yesterdayTotalYield => previousDate != null
+      ? activeSummary.getDayTotal(previousDate!).total
+      : 0.0;
 
   double get dayOverDayVariance => todayTotalYield - yesterdayTotalYield;
 
@@ -513,16 +660,197 @@ class MilkSummaryController extends GetxController {
   // ---------------------------------------------------------------------------
   // CLIENT-SIDE PDF EXPORT
   // ---------------------------------------------------------------------------
-  final RxBool exportIncludeMorning = true.obs;
-  final RxBool exportIncludeEvening = false.obs;
+  // ---------------------------------------------------------------------------
+  // COLUMN SELECTION (PREVIEW + PDF)
+  // ---------------------------------------------------------------------------
+  /// Keys of columns the user has unticked in the Columns menu.
+  final RxSet<String> hiddenColumnKeys = <String>{}.obs;
 
-  void toggleExportMorning() {
-    exportIncludeMorning.value = !exportIncludeMorning.value;
+  static const List<MilkLedgerShift> _allShifts = [
+    MilkLedgerShift.morning,
+    MilkLedgerShift.evening,
+    MilkLedgerShift.total,
+  ];
+
+  static String _pdfDate(String rawDate) {
+    try {
+      return DateFormat('dd-MM-yy').format(DateTime.parse(rawDate));
+    } catch (_) {
+      return rawDate;
+    }
   }
 
-  void toggleExportEvening() {
-    exportIncludeEvening.value = !exportIncludeEvening.value;
+  /// Short label of the dates the Average covers, e.g. "21-23 Dec",
+  /// "28 Nov-03 Dec", "30 Dec 26-02 Jan 27" or "21 Dec".
+  String get averageRangeLabel {
+    final sorted = sortedChronologicalDates;
+    if (sorted.isEmpty) return '';
+    try {
+      final first = DateTime.parse(sorted.first);
+      final last = DateTime.parse(sorted.last);
+      if (first == last) return DateFormat('dd MMM').format(first);
+      if (first.year != last.year) {
+        return '${DateFormat('dd MMM yy').format(first)}-${DateFormat('dd MMM yy').format(last)}';
+      }
+      if (first.month != last.month) {
+        return '${DateFormat('dd MMM').format(first)}-${DateFormat('dd MMM').format(last)}';
+      }
+      return '${DateFormat('dd').format(first)}-${DateFormat('dd MMM').format(last)}';
+    } catch (_) {
+      return '${sorted.first} to ${sorted.last}';
+    }
   }
+
+  static String _menuDate(String rawDate) {
+    try {
+      return DateFormat('dd MMM yyyy').format(DateTime.parse(rawDate));
+    } catch (_) {
+      return rawDate;
+    }
+  }
+
+  /// Every column the preview can show right now, in table order.
+  /// Daily Totals mode offers only the Total column of each date group.
+  List<MilkLedgerColumn> get availableColumns {
+    final data = rawMatrixData.value;
+    if (data == null) return const [];
+    final dates = data.dates;
+    final shifts = isDailyTotalOnly
+        ? const [MilkLedgerShift.total]
+        : _allShifts;
+
+    final cols = <MilkLedgerColumn>[
+      const MilkLedgerColumn(
+        key: MilkLedgerColumn.cowKey,
+        group: 'Cow details',
+        label: 'Cow',
+        pdfHeader: 'Cow',
+      ),
+      const MilkLedgerColumn(
+        key: MilkLedgerColumn.tagKey,
+        group: 'Cow details',
+        label: 'Tag Number',
+        pdfHeader: 'Tag\nNumber',
+      ),
+    ];
+
+    for (final date in dates) {
+      for (final shift in shifts) {
+        cols.add(
+          MilkLedgerColumn(
+            key: MilkLedgerColumn.dateKey(date, shift),
+            group: _menuDate(date),
+            label: MilkLedgerColumn.shiftLabel(shift),
+            pdfHeader:
+                '${_pdfDate(date)}\n${MilkLedgerColumn.shiftLabel(shift)}',
+            shift: shift,
+            valueOf: (row) =>
+                MilkLedgerColumn.shiftValue(row.getEntryForDate(date), shift),
+          ),
+        );
+      }
+    }
+
+    // Average and the previous-day comparison only make sense for a
+    // date range; a single day already shows everything in its own columns.
+    if (dates.length < 2) return cols;
+
+    for (final shift in shifts) {
+      cols.add(
+        MilkLedgerColumn(
+          key: MilkLedgerColumn.averageKey(shift),
+          group: 'Average ($averageRangeLabel, ${dates.length} days)',
+          label: MilkLedgerColumn.shiftLabel(shift),
+          // Three lines so the date range fits the narrow PDF column at full size.
+          pdfHeader:
+              'Average\n$averageRangeLabel\n${MilkLedgerColumn.shiftLabel(shift)}',
+          shift: shift,
+          valueOf: (row) =>
+              MilkLedgerColumn.shiftValue(row.getAverageEntry(dates), shift),
+        ),
+      );
+    }
+
+    if (previousDayRows.value != null) {
+      final prevDate = previousDayDate;
+      for (final shift in shifts) {
+        cols.add(
+          MilkLedgerColumn(
+            key: MilkLedgerColumn.previousDayKey(shift),
+            group: '$previousDayDisplay (vs Avg)',
+            label: MilkLedgerColumn.shiftLabel(shift),
+            pdfHeader:
+                '${_pdfDate(prevDate)}\n${MilkLedgerColumn.shiftLabel(shift)}',
+            shift: shift,
+            valueOf: (row) => MilkLedgerColumn.shiftValue(
+              previousDayEntryFor(row) ?? const MilkMatrixShiftEntry(),
+              shift,
+            ),
+            // Same colouring as the preview: previous day vs the range average.
+            compareOf: (row) =>
+                MilkLedgerColumn.shiftValue(row.getAverageEntry(dates), shift),
+            totalCompareValue: MilkLedgerColumn.shiftValue(
+              averageDayTotals,
+              shift,
+            ),
+          ),
+        );
+      }
+    }
+
+    return cols;
+  }
+
+  /// Columns that are available and ticked, in table order.
+  List<MilkLedgerColumn> get visibleColumns =>
+      availableColumns.where((c) => !hiddenColumnKeys.contains(c.key)).toList();
+
+  Set<String> get visibleColumnKeys => visibleColumns.map((c) => c.key).toSet();
+
+  bool isColumnHidden(String key) => hiddenColumnKeys.contains(key);
+
+  void toggleColumn(String key) {
+    if (hiddenColumnKeys.contains(key)) {
+      hiddenColumnKeys.remove(key);
+    } else {
+      hiddenColumnKeys.add(key);
+    }
+  }
+
+  void showAllColumns() => hiddenColumnKeys.clear();
+
+  void hideAllColumns() =>
+      hiddenColumnKeys.addAll(availableColumns.map((c) => c.key));
+
+  /// Whether every available column of [shift] is ticked (drives the Morning/Evening shortcuts).
+  bool isShiftSelected(MilkLedgerShift shift) {
+    final keys = availableColumns
+        .where((c) => c.shift == shift)
+        .map((c) => c.key)
+        .toList();
+    if (keys.isEmpty) return false;
+    return keys.every((k) => !hiddenColumnKeys.contains(k));
+  }
+
+  /// Shortcut: ticks or unticks every Morning (or Evening) column at once.
+  void toggleShiftColumns(MilkLedgerShift shift) {
+    final keys = availableColumns
+        .where((c) => c.shift == shift)
+        .map((c) => c.key);
+    if (isShiftSelected(shift)) {
+      hiddenColumnKeys.addAll(keys);
+    } else {
+      hiddenColumnKeys.removeAll(keys);
+    }
+  }
+
+  int get pdfMaxDataColumns => MilkMatrixPdfExporter.maxDataColumns(
+    includeCow: !isColumnHidden(MilkLedgerColumn.cowKey),
+    includeTag: !isColumnHidden(MilkLedgerColumn.tagKey),
+  );
+
+  int get selectedDataColumnCount =>
+      visibleColumns.where((c) => !c.isIdentity).length;
 
   String? get selectedShedName {
     final String? num = selectedShedNumber.value?.trim();
@@ -539,14 +867,6 @@ class MilkSummaryController extends GetxController {
   }
 
   Future<void> exportToPdf() async {
-    if (!exportIncludeMorning.value && !exportIncludeEvening.value) {
-      CustomSnackbar.showWarning(
-        title: 'Select Shift',
-        message: 'Please select at least one shift (Morning or Evening) to download the report.',
-      );
-      return;
-    }
-
     final data = rawMatrixData.value;
     if (data == null || filteredAndSortedRows.isEmpty) {
       CustomSnackbar.showWarning(
@@ -556,25 +876,70 @@ class MilkSummaryController extends GetxController {
       return;
     }
 
+    final visible = visibleColumns;
+    final dataColumns = visible.where((c) => !c.isIdentity).toList();
+    if (dataColumns.isEmpty) {
+      CustomSnackbar.showWarning(
+        title: 'Select Columns',
+        message:
+            'Please select at least one milk column from "Columns" to download the report.',
+      );
+      return;
+    }
+
+    final bool includeCow = visible.any(
+      (c) => c.key == MilkLedgerColumn.cowKey,
+    );
+    final bool includeTag = visible.any(
+      (c) => c.key == MilkLedgerColumn.tagKey,
+    );
+    // Too many columns for side by side -> the exporter prints one full-width table instead.
+    final bool sideBySide = MilkMatrixPdfExporter.fitsSideBySide(
+      dataColumnCount: dataColumns.length,
+      includeCow: includeCow,
+      includeTag: includeTag,
+    );
+
+    // Sort like before: by the first Morning column, else the first Evening column.
+    int sortIndex = dataColumns.indexWhere(
+      (c) => c.shift == MilkLedgerShift.morning,
+    );
+    if (sortIndex < 0) {
+      sortIndex = dataColumns.indexWhere(
+        (c) => c.shift == MilkLedgerShift.evening,
+      );
+    }
+    if (sortIndex < 0) sortIndex = 0;
+
     isExporting.value = true;
     try {
-      await MilkMatrixPdfExporter.exportToPdf(
+      await MilkMatrixPdfExporter.exportColumnsToPdf(
         rows: filteredAndSortedRows,
-        dates: data.dates,
-        summary: activeSummary,
+        columns: [
+          for (final c in dataColumns)
+            MilkPdfColumn(
+              header: c.pdfHeader,
+              valueOf: c.valueOf!,
+              compareOf: c.compareOf,
+              totalCompareValue: c.totalCompareValue,
+            ),
+        ],
+        includeCow: includeCow,
+        includeTag: includeTag,
+        sortColumnIndex: sortIndex,
         startDate: startDateFormatted,
         endDate: endDateFormatted,
         gaushalaName: currentGaushalaName,
         shedNumber: selectedShedNumber.value,
         shedName: selectedShedName,
-        includeMorning: exportIncludeMorning.value,
-        includeEvening: exportIncludeEvening.value,
         searchQuery: searchQuery.value,
       );
 
       CustomSnackbar.showSuccess(
         title: 'Export Successful',
-        message: 'Milk Summary (.pdf) exported directly to your downloads.',
+        message: sideBySide
+            ? 'Milk Summary (.pdf) exported directly to your downloads.'
+            : 'Milk Summary (.pdf) exported as a single table (too many columns for side by side).',
       );
     } catch (e) {
       CustomSnackbar.showError(

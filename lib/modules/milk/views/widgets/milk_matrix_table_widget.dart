@@ -6,6 +6,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:ayushka/app/core/values/app_colors.dart';
 import 'package:ayushka/app/core/widgets/custom_shimmer.dart';
 import '../../controllers/milk_summary_controller.dart';
+import '../../models/milk_ledger_column.dart';
 import '../../models/milk_matrix_model.dart';
 
 /// 2-Tier Multi-Level Sticky Table with Frozen Left Columns (COW, TAG),
@@ -14,10 +15,7 @@ import '../../models/milk_matrix_model.dart';
 class MilkMatrixTableWidget extends StatefulWidget {
   final MilkSummaryController controller;
 
-  const MilkMatrixTableWidget({
-    super.key,
-    required this.controller,
-  });
+  const MilkMatrixTableWidget({super.key, required this.controller});
 
   @override
   State<MilkMatrixTableWidget> createState() => _MilkMatrixTableWidgetState();
@@ -28,16 +26,10 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
   static const double colSrNoWidth = 54.0;
   static const double colCowWidth = 135.0;
   static const double colTagWidth = 85.0;
-  static const double frozenWidth = colSrNoWidth + colCowWidth + colTagWidth; // 274.0
   static const double shiftColWidth = 84.0;
   static const double dateGroupWidth = shiftColWidth * 3; // 252.0
-  static const double dailyTotalColWidth = 95.0; // In Daily Totals mode: only 95px per day
-  static const double grandTotalColWidth = 110.0;
-  static const double varianceBeforeColWidth = 100.0;
-  static const double varianceAfterColWidth = 100.0;
-  static const double varianceDiffColWidth = 100.0;
-  static const double varianceGroupWidth =
-      varianceBeforeColWidth + varianceAfterColWidth + varianceDiffColWidth; // 300.0
+  static const double dailyTotalColWidth =
+      95.0; // In Daily Totals mode: only 95px per day
 
   static const double tier1Height = 36.0;
   static const double tier2Height = 34.0;
@@ -55,6 +47,75 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
 
   bool _isSyncingScroll = false;
   int? _hoveredRowIndex;
+
+  /// Keys of the columns to draw (refreshed on every build from the Columns menu).
+  Set<String> _visible = const {};
+
+  bool get _showCow => _visible.contains(MilkLedgerColumn.cowKey);
+  bool get _showTag => _visible.contains(MilkLedgerColumn.tagKey);
+
+  double get frozenWidth =>
+      colSrNoWidth +
+      (_showCow ? colCowWidth + 1 : 0) +
+      (_showTag ? colTagWidth + 1 : 0);
+
+  double get _shiftWidth =>
+      widget.controller.isDailyTotalOnly ? dailyTotalColWidth : shiftColWidth;
+
+  /// Shifts of one column group (a date, Average or previous day) that are ticked.
+  List<MilkLedgerShift> _shiftsFor(
+    String Function(MilkLedgerShift shift) keyOf,
+  ) {
+    const all = [
+      MilkLedgerShift.morning,
+      MilkLedgerShift.evening,
+      MilkLedgerShift.total,
+    ];
+    final shifts = widget.controller.isDailyTotalOnly
+        ? const [MilkLedgerShift.total]
+        : all;
+    return shifts.where((s) => _visible.contains(keyOf(s))).toList();
+  }
+
+  List<MilkLedgerShift> _dateShifts(String date) =>
+      _shiftsFor((s) => MilkLedgerColumn.dateKey(date, s));
+  List<MilkLedgerShift> get _avgShifts =>
+      _shiftsFor(MilkLedgerColumn.averageKey);
+  List<MilkLedgerShift> get _prevShifts =>
+      _shiftsFor(MilkLedgerColumn.previousDayKey);
+
+  static MilkSortColumnType _groupSortType(
+    MilkLedgerShift shift, {
+    required bool previousDay,
+  }) {
+    switch (shift) {
+      case MilkLedgerShift.morning:
+        return previousDay
+            ? MilkSortColumnType.previousDayMorning
+            : MilkSortColumnType.averageMorning;
+      case MilkLedgerShift.evening:
+        return previousDay
+            ? MilkSortColumnType.previousDayEvening
+            : MilkSortColumnType.averageEvening;
+      case MilkLedgerShift.total:
+      case MilkLedgerShift.none:
+        return previousDay
+            ? MilkSortColumnType.previousDayTotal
+            : MilkSortColumnType.averageTotal;
+    }
+  }
+
+  static MilkSortColumnType _sortTypeFor(MilkLedgerShift shift) {
+    switch (shift) {
+      case MilkLedgerShift.morning:
+        return MilkSortColumnType.dateMorning;
+      case MilkLedgerShift.evening:
+        return MilkSortColumnType.dateEvening;
+      case MilkLedgerShift.total:
+      case MilkLedgerShift.none:
+        return MilkSortColumnType.dateTotal;
+    }
+  }
 
   @override
   void initState() {
@@ -74,10 +135,12 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
     if (_isSyncingScroll) return;
     _isSyncingScroll = true;
     final offset = _horizontalBodyController.offset;
-    if (_horizontalHeaderController.hasClients && _horizontalHeaderController.offset != offset) {
+    if (_horizontalHeaderController.hasClients &&
+        _horizontalHeaderController.offset != offset) {
       _horizontalHeaderController.jumpTo(offset);
     }
-    if (_horizontalFooterController.hasClients && _horizontalFooterController.offset != offset) {
+    if (_horizontalFooterController.hasClients &&
+        _horizontalFooterController.offset != offset) {
       _horizontalFooterController.jumpTo(offset);
     }
     _isSyncingScroll = false;
@@ -87,10 +150,12 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
     if (_isSyncingScroll) return;
     _isSyncingScroll = true;
     final offset = _horizontalHeaderController.offset;
-    if (_horizontalBodyController.hasClients && _horizontalBodyController.offset != offset) {
+    if (_horizontalBodyController.hasClients &&
+        _horizontalBodyController.offset != offset) {
       _horizontalBodyController.jumpTo(offset);
     }
-    if (_horizontalFooterController.hasClients && _horizontalFooterController.offset != offset) {
+    if (_horizontalFooterController.hasClients &&
+        _horizontalFooterController.offset != offset) {
       _horizontalFooterController.jumpTo(offset);
     }
     _isSyncingScroll = false;
@@ -100,10 +165,12 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
     if (_isSyncingScroll) return;
     _isSyncingScroll = true;
     final offset = _horizontalFooterController.offset;
-    if (_horizontalBodyController.hasClients && _horizontalBodyController.offset != offset) {
+    if (_horizontalBodyController.hasClients &&
+        _horizontalBodyController.offset != offset) {
       _horizontalBodyController.jumpTo(offset);
     }
-    if (_horizontalHeaderController.hasClients && _horizontalHeaderController.offset != offset) {
+    if (_horizontalHeaderController.hasClients &&
+        _horizontalHeaderController.offset != offset) {
       _horizontalHeaderController.jumpTo(offset);
     }
     _isSyncingScroll = false;
@@ -200,12 +267,18 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
         return _buildEmptyState(isDark);
       }
 
-      final bool hasVariance = widget.controller.hasVarianceComparison;
-      final double varianceWidth = hasVariance ? varianceGroupWidth : 0.0;
-      final bool isDaily = widget.controller.isDailyTotalOnly;
-      final double activeDateWidth = isDaily ? dailyTotalColWidth : dateGroupWidth;
-      final double rightContentWidth =
-          (dates.length * activeDateWidth) + varianceWidth + grandTotalColWidth;
+      widget
+          .controller
+          .hiddenColumnKeys
+          .length; // rebuild when the Columns menu changes
+      _visible = widget.controller.visibleColumnKeys;
+
+      double rightContentWidth = 0.0;
+      for (final d in dates) {
+        rightContentWidth += _dateShifts(d).length * _shiftWidth;
+      }
+      rightContentWidth +=
+          (_avgShifts.length + _prevShifts.length) * _shiftWidth;
 
       return Container(
         decoration: BoxDecoration(
@@ -290,7 +363,9 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
                       Container(
                         width: 1,
                         height: rows.length * rowHeight,
-                        color: isDark ? AppColors.borderDark : const Color(0xFFD8E3D4),
+                        color: isDark
+                            ? AppColors.borderDark
+                            : const Color(0xFFD8E3D4),
                       ),
 
                       // Scrollable Right Column Rows
@@ -399,13 +474,17 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
                   fontFamily: 'Poppins',
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                  color: isDark
+                      ? AppColors.textPrimaryDark
+                      : AppColors.textPrimaryLight,
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                  color: isDark
+                      ? Colors.white10
+                      : Colors.black.withValues(alpha: 0.05),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -414,7 +493,9 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
                     fontFamily: 'Poppins',
                     fontSize: 10.5,
                     fontWeight: FontWeight.w500,
-                    color: isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight,
+                    color: isDark
+                        ? AppColors.textMutedDark
+                        : AppColors.textSecondaryLight,
                   ),
                 ),
               ),
@@ -446,7 +527,9 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
                 style: TextStyle(
                   fontFamily: 'Poppins',
                   fontSize: 11,
-                  color: isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight,
+                  color: isDark
+                      ? AppColors.textMutedDark
+                      : AppColors.textSecondaryLight,
                 ),
               ),
               const SizedBox(width: 5),
@@ -483,7 +566,10 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
                 onTap: _scrollToToday,
                 borderRadius: BorderRadius.circular(6),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(6),
@@ -544,7 +630,9 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
           child: Icon(
             icon,
             size: 13,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+            color: isDark
+                ? AppColors.textPrimaryDark
+                : AppColors.textPrimaryLight,
           ),
         ),
       ),
@@ -563,15 +651,13 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
       height: totalHeaderHeight,
       decoration: BoxDecoration(
         color: bgColor,
-        border: Border(
-          right: BorderSide(color: borderColor, width: 1.5),
-        ),
+        border: Border(right: BorderSide(color: borderColor, width: 1.5)),
       ),
       child: Row(
         children: [
           // SR NO Column Header
           SizedBox(
-            width: colSrNoWidth,
+            width: (_showCow || _showTag) ? colSrNoWidth : colSrNoWidth - 1.5,
             height: totalHeaderHeight,
             child: Center(
               child: Text(
@@ -587,44 +673,40 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
             ),
           ),
 
-          // Divider
-          Container(
-            width: 1,
-            height: totalHeaderHeight,
-            color: borderColor,
-          ),
+          if (_showCow) ...[
+            // Divider
+            Container(width: 1, height: totalHeaderHeight, color: borderColor),
 
-          // COW Column Header (Spans both tiers)
-          SizedBox(
-            width: colCowWidth,
-            height: totalHeaderHeight,
-            child: _buildSortableHeaderCell(
-              label: 'COW',
-              subtitle: 'ID & Name',
-              type: MilkSortColumnType.cow,
-              isDark: isDark,
-            ),
-          ),
-
-          // Divider
-          Container(
-            width: 1,
-            height: totalHeaderHeight,
-            color: borderColor,
-          ),
-
-          // TAG Column Header (Uses Expanded to prevent any sub-pixel overflow!)
-          Expanded(
-            child: SizedBox(
+            // COW Column Header (Spans both tiers)
+            SizedBox(
+              width: colCowWidth,
               height: totalHeaderHeight,
               child: _buildSortableHeaderCell(
-                label: 'TAG',
-                subtitle: 'Tag ID',
-                type: MilkSortColumnType.tag,
+                label: 'COW',
+                subtitle: 'ID & Name',
+                type: MilkSortColumnType.cow,
                 isDark: isDark,
               ),
             ),
-          ),
+          ],
+
+          if (_showTag) ...[
+            // Divider
+            Container(width: 1, height: totalHeaderHeight, color: borderColor),
+
+            // TAG Column Header (Expanded absorbs the 1.5px right border)
+            Expanded(
+              child: SizedBox(
+                height: totalHeaderHeight,
+                child: _buildSortableHeaderCell(
+                  label: 'TAG',
+                  subtitle: 'Tag ID',
+                  type: MilkSortColumnType.tag,
+                  isDark: isDark,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -635,18 +717,10 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
   // ===========================================================================
   Widget _buildRightHeaders(List<String> dates, bool isDark) {
     final bool isDaily = widget.controller.isDailyTotalOnly;
-    final double activeDateWidth = isDaily ? dailyTotalColWidth : dateGroupWidth;
     final tier1Bg = isDark ? const Color(0xFF243823) : const Color(0xFFEAF1E7);
-    final tier1Border = isDark ? const Color(0xFF334B31) : const Color(0xFFD4E2D1);
-    final varianceTier1Bg = isDark ? const Color(0xFF263C25) : const Color(0xFFE3EDE0);
-    final grandTotalTier1Bg = isDark ? const Color(0xFF1F331D) : const Color(0xFFE2EEDF);
-
-    final bool hasVariance = widget.controller.hasVarianceComparison;
-    final String latestDate = widget.controller.latestDate ?? '';
-    final String previousDate = widget.controller.previousDate ?? '';
-    final String todayDisplay = widget.controller.latestDateDisplay;
-    final String yestDisplay = widget.controller.previousDateDisplay;
-
+    final tier1Border = isDark
+        ? const Color(0xFF334B31)
+        : const Color(0xFFD4E2D1);
     return Column(
       children: [
         // ---------------------------------------------------------------------
@@ -657,109 +731,77 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
           child: Row(
             children: [
               for (final dateStr in dates)
-                Container(
-                  width: activeDateWidth,
-                  height: tier1Height,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: tier1Bg,
-                    border: Border(
-                      right: BorderSide(color: tier1Border, width: 1),
-                      bottom: BorderSide(color: tier1Border, width: 1),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        PhosphorIconsRegular.calendarCheck,
-                        size: 13,
-                        color: isDark ? const Color(0xFF9ECE98) : const Color(0xFF4A7A43),
+                if (_dateShifts(dateStr).isNotEmpty)
+                  Container(
+                    width: _dateShifts(dateStr).length * _shiftWidth,
+                    height: tier1Height,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: tier1Bg,
+                      border: Border(
+                        right: BorderSide(color: tier1Border, width: 1),
+                        bottom: BorderSide(color: tier1Border, width: 1),
                       ),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          _formatDisplayDate(dateStr, short: isDaily),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: 'Poppins',
-                            fontSize: isDaily ? 11.0 : 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? const Color(0xFFF2F7EF) : const Color(0xFF20381C),
-                            letterSpacing: 0.2,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          PhosphorIconsRegular.calendarCheck,
+                          size: 13,
+                          color: isDark
+                              ? const Color(0xFF9ECE98)
+                              : const Color(0xFF4A7A43),
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            _formatDisplayDate(
+                              dateStr,
+                              short: _dateShifts(dateStr).length < 2,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: isDaily ? 11.0 : 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? const Color(0xFFF2F7EF)
+                                  : const Color(0xFF20381C),
+                              letterSpacing: 0.2,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-
-              // Variance Group Tier 1 Header
-              if (hasVariance)
-                Container(
-                  width: varianceGroupWidth,
-                  height: tier1Height,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: varianceTier1Bg,
-                    border: Border(
-                      right: BorderSide(color: tier1Border, width: 1),
-                      bottom: BorderSide(color: tier1Border, width: 1),
+                      ],
                     ),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        PhosphorIconsRegular.trendUp,
-                        size: 13,
-                        color: isDark ? const Color(0xFFB5F4A8) : const Color(0xFF1E6316),
-                      ),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          'VARIANCE ($todayDisplay vs $yestDisplay)',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: 'Poppins',
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: isDark ? const Color(0xFFB5F4A8) : const Color(0xFF1E6316),
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+
+              // Average Group Tier 1 Header
+              if (_avgShifts.isNotEmpty)
+                _buildGroupTier1Header(
+                  width: _avgShifts.length * _shiftWidth,
+                  icon: PhosphorIconsRegular.chartLineUp,
+                  label: _avgShifts.length < 3
+                      ? 'AVG ${widget.controller.averageRangeLabel.toUpperCase()}'
+                      : 'AVERAGE (${widget.controller.averageRangeLabel.toUpperCase()})',
+                  isDark: isDark,
                 ),
 
-              // Grand Total Column Header Placeholder
-              Container(
-                width: grandTotalColWidth,
-                height: tier1Height,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: grandTotalTier1Bg,
-                  border: Border(
-                    bottom: BorderSide(color: tier1Border, width: 1),
-                  ),
+              // Previous Day Group Tier 1 Header
+              if (_prevShifts.isNotEmpty)
+                _buildGroupTier1Header(
+                  width: _prevShifts.length * _shiftWidth,
+                  icon: PhosphorIconsRegular.clockCounterClockwise,
+                  label: _prevShifts.length < 3
+                      ? _formatDisplayDate(
+                          widget.controller.previousDayDate,
+                          short: true,
+                        )
+                      : '${widget.controller.previousDayDisplay} (vs AVG)',
+                  isDark: isDark,
                 ),
-                child: Text(
-                  'OVERALL',
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? const Color(0xFFB5F4A8) : const Color(0xFF1A5814),
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
             ],
           ),
         ),
@@ -771,82 +813,82 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
           height: tier2Height,
           child: Row(
             children: [
-              for (final dateStr in dates) ...[
-                if (isDaily)
+              for (final dateStr in dates)
+                for (final shift in _dateShifts(dateStr))
                   _buildSortableShiftCell(
-                    width: dailyTotalColWidth,
-                    label: 'TOTAL (L)',
+                    width: _shiftWidth,
+                    label: isDaily
+                        ? 'TOTAL (L)'
+                        : MilkLedgerColumn.shiftLabel(shift).toUpperCase(),
                     date: dateStr,
-                    type: MilkSortColumnType.dateTotal,
+                    type: _sortTypeFor(shift),
                     isDark: isDark,
-                    isHighlight: true,
-                  )
-                else ...[
-                  // MORNING
-                  _buildSortableShiftCell(
-                    width: shiftColWidth,
-                    label: 'MORNING',
-                    date: dateStr,
-                    type: MilkSortColumnType.dateMorning,
-                    isDark: isDark,
+                    isHighlight: shift == MilkLedgerShift.total,
                   ),
-                  // EVENING
-                  _buildSortableShiftCell(
-                    width: shiftColWidth,
-                    label: 'EVENING',
-                    date: dateStr,
-                    type: MilkSortColumnType.dateEvening,
-                    isDark: isDark,
-                  ),
-                  // TOTAL (soft mint highlight)
-                  _buildSortableShiftCell(
-                    width: shiftColWidth,
-                    label: 'TOTAL',
-                    date: dateStr,
-                    type: MilkSortColumnType.dateTotal,
-                    isDark: isDark,
-                    isHighlight: true,
-                  ),
-                ],
-              ],
 
-              // Variance Sub-Headers (BEFORE, AFTER, DIFF)
-              if (hasVariance) ...[
-                _buildSortableShiftCell(
-                  width: varianceBeforeColWidth,
-                  label: 'BEFORE ($yestDisplay)',
-                  date: previousDate,
-                  type: MilkSortColumnType.dateTotal,
-                  isDark: isDark,
-                ),
-                _buildSortableShiftCell(
-                  width: varianceAfterColWidth,
-                  label: 'AFTER ($todayDisplay)',
-                  date: latestDate,
-                  type: MilkSortColumnType.dateTotal,
-                  isDark: isDark,
-                ),
-                _buildSortableShiftCell(
-                  width: varianceDiffColWidth,
-                  label: 'DIFF (+/-)',
-                  type: MilkSortColumnType.dailyVariance,
-                  isDark: isDark,
-                  isHighlight: true,
-                ),
-              ],
-
-              // TOTAL MILK (L) Tier 2 Header
-              _buildSortableShiftCell(
-                width: grandTotalColWidth,
-                label: 'TOTAL (L)',
-                type: MilkSortColumnType.totalMilk,
-                isDark: isDark,
-                isGrandTotal: true,
-              ),
+              // Average + Previous Day sub-headers (sortable)
+              for (final group in [(_avgShifts, false), (_prevShifts, true)])
+                for (final shift in group.$1)
+                  _buildSortableShiftCell(
+                    width: _shiftWidth,
+                    label: isDaily
+                        ? 'TOTAL (L)'
+                        : MilkLedgerColumn.shiftLabel(shift).toUpperCase(),
+                    type: _groupSortType(shift, previousDay: group.$2),
+                    isDark: isDark,
+                    isHighlight: shift == MilkLedgerShift.total,
+                  ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildGroupTier1Header({
+    required double width,
+    required IconData icon,
+    required String label,
+    required bool isDark,
+  }) {
+    final tier1Border = isDark
+        ? const Color(0xFF334B31)
+        : const Color(0xFFD4E2D1);
+    final accent = isDark ? const Color(0xFFB5F4A8) : const Color(0xFF1E6316);
+    return Container(
+      width: width,
+      height: tier1Height,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF263C25) : const Color(0xFFE3EDE0),
+        border: Border(
+          left: BorderSide(color: tier1Border, width: 1),
+          bottom: BorderSide(color: tier1Border, width: 1),
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: accent),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: accent,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -864,7 +906,9 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
       final bool isActive = sort.isCurrent(type: type);
 
       final textColor = isDark ? Colors.white : const Color(0xFF1E351B);
-      final activeColor = isDark ? const Color(0xFFB5F4A8) : const Color(0xFF1E6316);
+      final activeColor = isDark
+          ? const Color(0xFFB5F4A8)
+          : const Color(0xFF1E6316);
 
       return InkWell(
         onTap: () => widget.controller.toggleSort(type),
@@ -901,7 +945,9 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
                         style: TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 9.0,
-                          color: isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight,
+                          color: isDark
+                              ? AppColors.textMutedDark
+                              : AppColors.textSecondaryLight,
                         ),
                       ),
                   ],
@@ -913,7 +959,9 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
-                  color: isActive ? activeColor : (isDark ? Colors.white24 : Colors.black26),
+                  color: isActive
+                      ? activeColor
+                      : (isDark ? Colors.white24 : Colors.black26),
                 ),
               ),
             ],
@@ -938,7 +986,9 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
 
       Color bgColor;
       Color textColor;
-      Color borderColor = isDark ? const Color(0xFF334B31) : const Color(0xFFD4E2D1);
+      Color borderColor = isDark
+          ? const Color(0xFF334B31)
+          : const Color(0xFFD4E2D1);
 
       if (isGrandTotal) {
         bgColor = isDark ? const Color(0xFF1F331D) : const Color(0xFFDCECD9);
@@ -951,7 +1001,9 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
         textColor = isDark ? const Color(0xFFD6E3D3) : const Color(0xFF384E33);
       }
 
-      final activeColor = isDark ? const Color(0xFFC8F5B8) : const Color(0xFF175D12);
+      final activeColor = isDark
+          ? const Color(0xFFC8F5B8)
+          : const Color(0xFF175D12);
 
       return InkWell(
         onTap: () => widget.controller.toggleSort(type, targetDate: date),
@@ -961,9 +1013,7 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: bgColor,
-            border: Border(
-              right: BorderSide(color: borderColor, width: 0.8),
-            ),
+            border: Border(right: BorderSide(color: borderColor, width: 0.8)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Row(
@@ -993,7 +1043,9 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
                 style: TextStyle(
                   fontSize: 9.5,
                   fontWeight: FontWeight.bold,
-                  color: isActive ? activeColor : (isDark ? Colors.white24 : Colors.black26),
+                  color: isActive
+                      ? activeColor
+                      : (isDark ? Colors.white24 : Colors.black26),
                 ),
               ),
             ],
@@ -1064,100 +1116,113 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
               ),
             ),
 
-            // Divider
-            Container(
-              width: 1,
-              height: rowHeight,
-              color: isDark ? AppColors.borderDark : const Color(0xFFE4EDE1),
-            ),
+            if (_showCow) ...[
+              // Divider
+              Container(
+                width: 1,
+                height: rowHeight,
+                color: isDark ? AppColors.borderDark : const Color(0xFFE4EDE1),
+              ),
 
-            // COW Cell (Cattle ID & Calf Name)
-            SizedBox(
-              width: colCowWidth,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
+              // COW Cell (Cattle ID & Calf Name)
+              SizedBox(
+                width: colCowWidth,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: const Icon(
+                          PhosphorIconsRegular.cow,
+                          size: 15,
+                          color: AppColors.primary,
+                        ),
                       ),
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        PhosphorIconsRegular.cow,
-                        size: 15,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            row.cattleId.isNotEmpty ? row.cattleId : '-',
-                            style: TextStyle(
-                              fontFamily: 'Poppins',
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          if (row.calfName.isNotEmpty)
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              row.calfName,
+                              row.cattleId.isNotEmpty ? row.cattleId : '-',
                               style: TextStyle(
                                 fontFamily: 'Poppins',
-                                fontSize: 10,
-                                color: isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? AppColors.textPrimaryDark
+                                    : AppColors.textPrimaryLight,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                        ],
+                            if (row.calfName.isNotEmpty)
+                              Text(
+                                row.calfName,
+                                style: TextStyle(
+                                  fontFamily: 'Poppins',
+                                  fontSize: 10,
+                                  color: isDark
+                                      ? AppColors.textMutedDark
+                                      : AppColors.textSecondaryLight,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+
+            if (_showTag) ...[
+              // Divider
+              Container(
+                width: 1,
+                height: rowHeight,
+                color: isDark ? AppColors.borderDark : const Color(0xFFE4EDE1),
+              ),
+
+              // TAG Cell (Expanded to fit exact remaining space without overflow!)
+              Expanded(
+                child: Container(
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF263724)
+                          : const Color(0xFFEBF3E8),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      row.tagId.isNotEmpty ? '#${row.tagId}' : '-',
+                      style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Divider
-            Container(
-              width: 1,
-              height: rowHeight,
-              color: isDark ? AppColors.borderDark : const Color(0xFFE4EDE1),
-            ),
-
-            // TAG Cell (Expanded to fit exact remaining space without overflow!)
-            Expanded(
-              child: Container(
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF263724) : const Color(0xFFEBF3E8),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    row.tagId.isNotEmpty ? '#${row.tagId}' : '-',
-                    style: const TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
-                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -1167,7 +1232,11 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
   // ===========================================================================
   // 4. SCROLLABLE RIGHT DATA ROWS (SHIFTS & TOTALS)
   // ===========================================================================
-  Widget _buildRightRows(List<MilkMatrixRow> rows, List<String> dates, bool isDark) {
+  Widget _buildRightRows(
+    List<MilkMatrixRow> rows,
+    List<String> dates,
+    bool isDark,
+  ) {
     return Column(
       children: [
         for (int i = 0; i < rows.length; i++)
@@ -1176,13 +1245,14 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
     );
   }
 
-  Widget _buildSingleRightRow(MilkMatrixRow row, List<String> dates, int index, bool isDark) {
+  Widget _buildSingleRightRow(
+    MilkMatrixRow row,
+    List<String> dates,
+    int index,
+    bool isDark,
+  ) {
     final bool isAlt = (index % 2 == 1);
     final bool isHovered = (_hoveredRowIndex == index);
-    final bool hasVariance = widget.controller.hasVarianceComparison;
-    final bool isDaily = widget.controller.isDailyTotalOnly;
-    final String? latestDate = widget.controller.latestDate;
-    final String? previousDate = widget.controller.previousDate;
 
     Color rowColor;
     if (isHovered) {
@@ -1211,80 +1281,23 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
         ),
         child: Row(
           children: [
-            for (final dateStr in dates) ...[
-              if (isDaily)
+            for (final dateStr in dates)
+              for (final shift in _dateShifts(dateStr))
                 _buildShiftDataCell(
-                  width: dailyTotalColWidth,
-                  val: row.getEntryForDate(dateStr).total,
-                  isDark: isDark,
-                  isTotal: true,
-                )
-              else ...[
-                _buildShiftDataCell(
-                  width: shiftColWidth,
-                  val: row.getEntryForDate(dateStr).morning,
-                  isDark: isDark,
-                ),
-                _buildShiftDataCell(
-                  width: shiftColWidth,
-                  val: row.getEntryForDate(dateStr).evening,
-                  isDark: isDark,
-                ),
-                _buildShiftDataCell(
-                  width: shiftColWidth,
-                  val: row.getEntryForDate(dateStr).total,
-                  isDark: isDark,
-                  isTotal: true,
-                ),
-              ],
-            ],
-
-            // Day-over-Day Variance (Today vs Yesterday)
-            if (hasVariance && latestDate != null && previousDate != null) ...[
-              _buildShiftDataCell(
-                width: varianceBeforeColWidth,
-                val: row.getEntryForDate(previousDate).total,
-                isDark: isDark,
-              ),
-              _buildShiftDataCell(
-                width: varianceAfterColWidth,
-                val: row.getEntryForDate(latestDate).total,
-                isDark: isDark,
-              ),
-              _buildVarianceDiffCell(
-                width: varianceDiffColWidth,
-                diffVal: row.getDailyVariance(latestDate, previousDate),
-                diffStr: row.formatDailyVariance(latestDate, previousDate),
-                isDark: isDark,
-              ),
-            ],
-
-            // Row Total Milk Badge
-            Container(
-              width: grandTotalColWidth,
-              height: rowHeight,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF223620).withValues(alpha: 0.3)
-                    : const Color(0xFFEAF4E8),
-                border: Border(
-                  left: BorderSide(
-                    color: isDark ? AppColors.borderDark : const Color(0xFFDCEAD8),
-                    width: 1,
+                  width: _shiftWidth,
+                  val: MilkLedgerColumn.shiftValue(
+                    row.getEntryForDate(dateStr),
+                    shift,
                   ),
+                  isDark: isDark,
+                  isTotal: shift == MilkLedgerShift.total,
                 ),
-              ),
-              child: Text(
-                '${row.totalMilk.toStringAsFixed(1)} L',
-                style: TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? const Color(0xFF98E08C) : const Color(0xFF1D6318),
-                ),
-              ),
+
+            ..._buildAverageAndPreviousDayCells(
+              avg: row.getAverageEntry(dates),
+              prev: widget.controller.previousDayEntryFor(row),
+              isDark: isDark,
+              height: rowHeight,
             ),
           ],
         ),
@@ -1316,8 +1329,8 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
       decoration: BoxDecoration(
         color: isTotal
             ? (isDark
-                ? const Color(0xFF213620).withValues(alpha: 0.3)
-                : const Color(0xFFF1F8EE))
+                  ? const Color(0xFF213620).withValues(alpha: 0.3)
+                  : const Color(0xFFF1F8EE))
             : Colors.transparent,
         border: Border(
           right: BorderSide(
@@ -1331,120 +1344,121 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
         style: TextStyle(
           fontFamily: 'Poppins',
           fontSize: 12,
-          fontWeight: isTotal ? FontWeight.w700 : (isZero ? FontWeight.w400 : FontWeight.w500),
+          fontWeight: isTotal
+              ? FontWeight.w700
+              : (isZero ? FontWeight.w400 : FontWeight.w500),
           color: textColor,
         ),
       ),
     );
   }
 
-  Widget _buildVarianceDiffCell({
-    required double width,
-    required double diffVal,
-    required String diffStr,
+  // ===========================================================================
+  // AVERAGE + PREVIOUS DAY (COLOURED AGAINST AVERAGE) CELLS
+  // ===========================================================================
+  List<Widget> _buildAverageAndPreviousDayCells({
+    required MilkMatrixShiftEntry avg,
+    required MilkMatrixShiftEntry? prev,
     required bool isDark,
+    required double height,
+    bool isFooter = false,
   }) {
-    final bool isPositive = (diffVal >= 0);
-    final bool isZero = (diffVal.abs() < 0.001);
+    final avgShifts = _avgShifts;
+    final prevShifts = _prevShifts;
 
-    Color badgeBg;
-    Color textColor;
-    if (isZero) {
-      badgeBg = isDark ? Colors.white10 : const Color(0xFFF1F5F0);
-      textColor = isDark ? Colors.white60 : const Color(0xFF5A6F56);
-    } else if (isPositive) {
-      badgeBg = isDark ? const Color(0xFF1E3C1B) : const Color(0xFFE8F6E6);
-      textColor = isDark ? const Color(0xFF98E08C) : const Color(0xFF165F12);
-    } else {
-      badgeBg = isDark ? const Color(0xFF3C1D1B) : const Color(0xFFFCEBE9);
-      textColor = isDark ? const Color(0xFFF87171) : const Color(0xFFC5221F);
-    }
-
-    return Container(
-      width: width,
-      height: rowHeight,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: isDark
-            ? (isPositive ? const Color(0xFF1F351D).withValues(alpha: 0.25) : const Color(0xFF351F1F).withValues(alpha: 0.2))
-            : (isPositive ? const Color(0xFFF3F9F1) : const Color(0xFFFDF4F3)),
-        border: Border(
-          right: BorderSide(
-            color: isDark ? AppColors.borderDark : const Color(0xFFE4EDE1),
-            width: 0.8,
-          ),
+    return [
+      for (int i = 0; i < avgShifts.length; i++)
+        _buildComparisonCell(
+          width: _shiftWidth,
+          height: height,
+          text: MilkLedgerColumn.shiftValue(
+            avg,
+            avgShifts[i],
+          ).toStringAsFixed(1),
+          isTotal: avgShifts[i] == MilkLedgerShift.total,
+          isDark: isDark,
+          isFooter: isFooter,
+          leftBorder: i == 0,
         ),
-      ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
-        decoration: BoxDecoration(
-          color: badgeBg,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          diffStr,
-          style: TextStyle(
-            fontFamily: 'Poppins',
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: textColor,
-            letterSpacing: 0.2,
-          ),
-        ),
-      ),
-    );
+      for (int i = 0; i < prevShifts.length; i++)
+        () {
+          final double avgVal = MilkLedgerColumn.shiftValue(avg, prevShifts[i]);
+          final double? prevVal = prev == null
+              ? null
+              : MilkLedgerColumn.shiftValue(prev, prevShifts[i]);
+          return _buildComparisonCell(
+            width: _shiftWidth,
+            height: height,
+            text: prevVal == null ? '-' : prevVal.toStringAsFixed(1),
+            isTotal: prevShifts[i] == MilkLedgerShift.total,
+            isDark: isDark,
+            isFooter: isFooter,
+            leftBorder: i == 0,
+            // Compare on the displayed (1-decimal) values so equal-looking numbers stay neutral.
+            trend: prevVal == null
+                ? 0
+                : (prevVal * 10).round().compareTo((avgVal * 10).round()),
+          );
+        }(),
+    ];
   }
 
-  Widget _buildFooterVarianceDiffCell({
+  /// [trend]: 1 = above average (green), -1 = below average (red), 0 = neutral.
+  Widget _buildComparisonCell({
     required double width,
-    required double diffVal,
-    required String diffStr,
+    required double height,
+    required String text,
+    required bool isTotal,
     required bool isDark,
+    required bool isFooter,
+    bool leftBorder = false,
+    int trend = 0,
   }) {
-    final bool isPositive = (diffVal >= 0);
-    final bool isZero = (diffVal.abs() < 0.001);
+    final borderColor = isDark ? AppColors.borderDark : const Color(0xFFE4EDE1);
 
-    Color badgeBg;
+    Color bg;
     Color textColor;
-    if (isZero) {
-      badgeBg = isDark ? Colors.white12 : const Color(0xFFD6E3D3);
-      textColor = isDark ? Colors.white70 : const Color(0xFF384E33);
-    } else if (isPositive) {
-      badgeBg = isDark ? const Color(0xFF244821) : const Color(0xFFC7E2C3);
-      textColor = isDark ? const Color(0xFFB5F4A8) : const Color(0xFF10460C);
+    if (trend > 0) {
+      bg = isDark ? const Color(0xFF1E3C1B) : const Color(0xFFE8F6E6);
+      textColor = isDark ? const Color(0xFF98E08C) : const Color(0xFF165F12);
+    } else if (trend < 0) {
+      bg = isDark ? const Color(0xFF3C1D1B) : const Color(0xFFFCEBE9);
+      textColor = isDark ? const Color(0xFFF87171) : const Color(0xFFC5221F);
     } else {
-      badgeBg = isDark ? const Color(0xFF4C211F) : const Color(0xFFF7CECB);
-      textColor = isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB71C1C);
+      bg = isFooter
+          ? (isDark ? const Color(0xFF243B21) : const Color(0xFFD6E8D3))
+          : (isTotal
+                ? (isDark
+                      ? const Color(0xFF213620).withValues(alpha: 0.3)
+                      : const Color(0xFFF1F8EE))
+                : Colors.transparent);
+      textColor = isTotal
+          ? (isDark ? const Color(0xFFB5F4A8) : const Color(0xFF1B5916))
+          : (isDark ? AppColors.textPrimaryDark : const Color(0xFF1F2E1B));
     }
 
     return Container(
       width: width,
-      height: footerHeight,
+      height: height,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF243B21) : const Color(0xFFD6E8D3),
+        color: bg,
         border: Border(
-          right: BorderSide(
-            color: isDark ? AppColors.borderDark : const Color(0xFFC7DBC4),
-            width: 0.8,
-          ),
+          left: leftBorder
+              ? BorderSide(color: borderColor, width: 1)
+              : BorderSide.none,
+          right: BorderSide(color: borderColor, width: 0.8),
         ),
       ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
-        decoration: BoxDecoration(
-          color: badgeBg,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          diffStr,
-          style: TextStyle(
-            fontFamily: 'Poppins',
-            fontSize: 11.5,
-            fontWeight: FontWeight.w800,
-            color: textColor,
-            letterSpacing: 0.2,
-          ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 12,
+          fontWeight: (isTotal || isFooter || trend != 0)
+              ? FontWeight.w700
+              : FontWeight.w500,
+          color: textColor,
         ),
       ),
     );
@@ -1456,36 +1470,41 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
   Widget _buildFrozenLeftFooter(MilkMatrixSummary summary, bool isDark) {
     final bgColor = isDark ? const Color(0xFF1E301D) : const Color(0xFFE2EEDF);
     final borderColor = isDark ? AppColors.borderDark : const Color(0xFFC4D8BF);
+    final bool hasIdentity = _showCow || _showTag;
+    // Cows count sits under the last identity column (Tag, else Cow).
+    final double countWidth = _showTag ? colTagWidth - 1.5 : colCowWidth - 1.5;
 
     return Container(
       width: frozenWidth,
       height: footerHeight,
       decoration: BoxDecoration(
         color: bgColor,
-        border: Border(
-          right: BorderSide(color: borderColor, width: 1.5),
-        ),
+        border: Border(right: BorderSide(color: borderColor, width: 1.5)),
       ),
       child: Row(
         children: [
-          SizedBox(
-            width: colSrNoWidth + colCowWidth + 1,
+          Expanded(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: EdgeInsets.symmetric(horizontal: hasIdentity ? 8 : 4),
               child: Row(
+                mainAxisAlignment: hasIdentity
+                    ? MainAxisAlignment.start
+                    : MainAxisAlignment.center,
                 children: [
-                  const Icon(
-                    PhosphorIconsRegular.chartBar,
-                    size: 15,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 5),
-                  const Flexible(
+                  if (hasIdentity) ...[
+                    const Icon(
+                      PhosphorIconsRegular.chartBar,
+                      size: 15,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 5),
+                  ],
+                  Flexible(
                     child: Text(
-                      'TOTAL YIELD',
+                      hasIdentity ? 'TOTAL YIELD' : 'TOTAL',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontFamily: 'Poppins',
                         fontSize: 11.0,
                         fontWeight: FontWeight.w700,
@@ -1498,16 +1517,15 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
               ),
             ),
           ),
-          Container(
-            width: 1,
-            height: footerHeight,
-            color: borderColor,
-          ),
-          Expanded(
-            child: Container(
+          if (hasIdentity) ...[
+            Container(width: 1, height: footerHeight, color: borderColor),
+            Container(
+              width: countWidth,
               alignment: Alignment.center,
               child: Text(
                 '${summary.totalCows} Cows',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: 'Poppins',
                   fontSize: 11,
@@ -1516,93 +1534,41 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildRightFooter(MilkMatrixSummary summary, List<String> dates, bool isDark) {
+  Widget _buildRightFooter(
+    MilkMatrixSummary summary,
+    List<String> dates,
+    bool isDark,
+  ) {
     final bgColor = isDark ? const Color(0xFF1E301D) : const Color(0xFFE2EEDF);
-    final bool hasVariance = widget.controller.hasVarianceComparison;
-    final bool isDaily = widget.controller.isDailyTotalOnly;
-    final String? latestDate = widget.controller.latestDate;
-    final String? previousDate = widget.controller.previousDate;
 
     return Container(
       color: bgColor,
       child: Row(
         children: [
-          for (final dateStr in dates) ...[
-            if (isDaily)
+          for (final dateStr in dates)
+            for (final shift in _dateShifts(dateStr))
               _buildFooterShiftCell(
-                width: dailyTotalColWidth,
-                val: summary.getDayTotal(dateStr).total,
-                isDark: isDark,
-                isTotal: true,
-              )
-            else ...[
-              _buildFooterShiftCell(
-                width: shiftColWidth,
-                val: summary.getDayTotal(dateStr).morning,
-                isDark: isDark,
-              ),
-              _buildFooterShiftCell(
-                width: shiftColWidth,
-                val: summary.getDayTotal(dateStr).evening,
-                isDark: isDark,
-              ),
-              _buildFooterShiftCell(
-                width: shiftColWidth,
-                val: summary.getDayTotal(dateStr).total,
-                isDark: isDark,
-                isTotal: true,
-              ),
-            ],
-          ],
-
-          if (hasVariance && latestDate != null && previousDate != null) ...[
-            _buildFooterShiftCell(
-              width: varianceBeforeColWidth,
-              val: summary.getDayTotal(previousDate).total,
-              isDark: isDark,
-            ),
-            _buildFooterShiftCell(
-              width: varianceAfterColWidth,
-              val: summary.getDayTotal(latestDate).total,
-              isDark: isDark,
-            ),
-            _buildFooterVarianceDiffCell(
-              width: varianceDiffColWidth,
-              diffVal: widget.controller.dayOverDayVariance,
-              diffStr: widget.controller.dayOverDayVarianceFormatted,
-              isDark: isDark,
-            ),
-          ],
-
-          // Grand Total Footer
-          Container(
-            width: grandTotalColWidth,
-            height: footerHeight,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF22401F) : const Color(0xFFD1E7CD),
-              border: Border(
-                left: BorderSide(
-                  color: isDark ? AppColors.borderDark : const Color(0xFFBDD8B8),
-                  width: 1,
+                width: _shiftWidth,
+                val: MilkLedgerColumn.shiftValue(
+                  summary.getDayTotal(dateStr),
+                  shift,
                 ),
+                isDark: isDark,
+                isTotal: shift == MilkLedgerShift.total,
               ),
-            ),
-            child: Text(
-              '${summary.totalMilk.toStringAsFixed(1)} L',
-              style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: isDark ? const Color(0xFFAEF1A0) : const Color(0xFF0F430A),
-              ),
-            ),
+
+          ..._buildAverageAndPreviousDayCells(
+            avg: widget.controller.averageDayTotals,
+            prev: widget.controller.previousDayTotals,
+            isDark: isDark,
+            height: footerHeight,
+            isFooter: true,
           ),
         ],
       ),
@@ -1638,7 +1604,9 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
           fontWeight: isTotal ? FontWeight.w800 : FontWeight.w600,
           color: isTotal
               ? (isDark ? const Color(0xFFB5F4A8) : const Color(0xFF144D10))
-              : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight),
+              : (isDark
+                    ? AppColors.textPrimaryDark
+                    : AppColors.textPrimaryLight),
         ),
       ),
     );
@@ -1718,7 +1686,9 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
               fontFamily: 'Poppins',
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+              color: isDark
+                  ? AppColors.textPrimaryDark
+                  : AppColors.textPrimaryLight,
             ),
           ),
           const SizedBox(height: 6),
@@ -1728,7 +1698,9 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
             style: TextStyle(
               fontFamily: 'Poppins',
               fontSize: 13,
-              color: isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight,
+              color: isDark
+                  ? AppColors.textMutedDark
+                  : AppColors.textSecondaryLight,
             ),
           ),
           const SizedBox(height: 18),
@@ -1757,15 +1729,17 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
       decoration: BoxDecoration(
         color: isDark ? AppColors.surfaceDark : Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: AppColors.error.withValues(alpha: 0.3),
-        ),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
       ),
       alignment: Alignment.center,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.error_outline_rounded, size: 44, color: AppColors.error),
+          const Icon(
+            Icons.error_outline_rounded,
+            size: 44,
+            color: AppColors.error,
+          ),
           const SizedBox(height: 14),
           Text(
             'Error Loading Milk Matrix',
@@ -1773,7 +1747,9 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
               fontFamily: 'Poppins',
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+              color: isDark
+                  ? AppColors.textPrimaryDark
+                  : AppColors.textPrimaryLight,
             ),
           ),
           const SizedBox(height: 6),
@@ -1785,7 +1761,9 @@ class _MilkMatrixTableWidgetState extends State<MilkMatrixTableWidget> {
               style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 13,
-                color: isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight,
+                color: isDark
+                    ? AppColors.textMutedDark
+                    : AppColors.textSecondaryLight,
               ),
             ),
           ),
