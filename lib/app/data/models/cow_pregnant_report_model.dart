@@ -198,7 +198,7 @@ class CowPregnantReportRow {
   final String pregTime;
 
   /// Vetar: number of deliveries.
-  final int totalDeliveries;
+  final int vetar;
 
   const CowPregnantReportRow({
     this.slNo = 0,
@@ -211,7 +211,7 @@ class CowPregnantReportRow {
     this.breedingStatus = '',
     this.pregDate = '',
     this.pregTime = '',
-    this.totalDeliveries = 0,
+    this.vetar = 0,
   });
 
   factory CowPregnantReportRow.fromJson(Map<String, dynamic> json) {
@@ -234,7 +234,7 @@ class CowPregnantReportRow {
       breedingStatus: json['breedingStatus']?.toString() ?? '',
       pregDate: json['pregDate']?.toString() ?? '',
       pregTime: json['pregTime']?.toString() ?? '',
-      totalDeliveries: _toInt(json['totalDeliveries']),
+      vetar: _toInt(json['vetar'] ?? json['totalDeliveries']),
     );
   }
 }

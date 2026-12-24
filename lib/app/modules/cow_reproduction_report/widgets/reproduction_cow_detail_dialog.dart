@@ -245,8 +245,8 @@ class ReproductionHistorySections extends StatelessWidget {
               isDark: isDark,
             ),
             _SummaryMiniCard(
-              title: 'Total Deliveries',
-              value: '${row.delivery.totalDeliveries}',
+              title: 'Vetar',
+              value: '${row.vetar}',
               subtitle: row.delivery.deliveryTime.isNotEmpty
                   ? 'Since last: ${row.delivery.deliveryTime}'
                   : 'No deliveries recorded',

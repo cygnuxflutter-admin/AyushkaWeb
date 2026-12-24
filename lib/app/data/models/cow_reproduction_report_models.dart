@@ -526,6 +526,9 @@ class ReproductionReportRow {
   final CowReportTypeInfo? type;
   final CowReportShedInfo? shed;
   final String breedingStatus;
+
+  /// All deliveries of the cow, including older ones without a date.
+  final int vetar;
   final ReproductionPregnancyInfo pregnancy;
   final ReproductionDeliveryInfo delivery;
   final ReproductionAbortionInfo abortion;
@@ -539,6 +542,7 @@ class ReproductionReportRow {
     this.type,
     this.shed,
     this.breedingStatus = '',
+    this.vetar = 0,
     this.pregnancy = const ReproductionPregnancyInfo(),
     this.delivery = const ReproductionDeliveryInfo(),
     this.abortion = const ReproductionAbortionInfo(),
@@ -558,6 +562,10 @@ class ReproductionReportRow {
           ? CowReportShedInfo.fromJson(_asMap(json['shed']))
           : null,
       breedingStatus: _str(json['breedingStatus']),
+      vetar: _parseInt(json['vetar'] ??
+          (json['delivery'] is Map
+              ? _asMap(json['delivery'])['totalDeliveries']
+              : null)),
       pregnancy: json['pregnancy'] is Map
           ? ReproductionPregnancyInfo.fromJson(_asMap(json['pregnancy']))
           : const ReproductionPregnancyInfo(),

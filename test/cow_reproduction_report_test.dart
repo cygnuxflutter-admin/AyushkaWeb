@@ -283,8 +283,10 @@ void main() {
           'pregTime': '',
           'lastPregnancyTime': '01-06-22',
         },
-        'delivery': {'deliveryTime': '00-01-05'},
+        'vetar': 3,
+        'delivery': {'deliveryTime': '00-01-05', 'totalDeliveries': 1},
       }));
+      expect(r.cell('deliveries').text, '3');
       expect(r.cell('pregnantTime').text, '01-06-22');
       expect(r.cell('deliveryTime').text, '00-01-05');
     });
@@ -297,7 +299,7 @@ void main() {
 
     test('vetar is shown in the pregnancy tab', () {
       final r = ReportRowData.pregnancy(
-          CowPregnantReportRow.fromJson({'totalDeliveries': 2}));
+          CowPregnantReportRow.fromJson({'vetar': 2}));
       expect(r.cell('deliveries').text, '2');
     });
 

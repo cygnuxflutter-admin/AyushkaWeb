@@ -233,7 +233,7 @@ class ReportRowData {
           ReportColumn.expectedDate:
               ReportCell.date(r.pregnancy.expectedCalvingDate),
           ReportColumn.deliveryTime: ReportCell.text(r.delivery.deliveryTime),
-          ReportColumn.deliveries: ReportCell.count(r.delivery.totalDeliveries),
+          ReportColumn.deliveries: ReportCell.count(r.vetar),
           ReportColumn.abortionDate:
               ReportCell.date(r.abortion.lastAbortionDate),
           ReportColumn.abortionReason:
@@ -252,7 +252,7 @@ class ReportRowData {
         status: r.breedingStatus,
         cells: {
           ReportColumn.pregnantTime: ReportCell.text(r.pregTime),
-          ReportColumn.deliveries: ReportCell.count(r.totalDeliveries),
+          ReportColumn.deliveries: ReportCell.count(r.vetar),
         },
       );
 
