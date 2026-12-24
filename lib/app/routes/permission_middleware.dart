@@ -36,6 +36,16 @@ class PermissionGuardMiddleware extends GetMiddleware {
     }
 
     final storageUser = storageService.getUser();
+
+    // MilkMan users only record milk: every other route sends them to the entry screen
+    if (storageUser?.isMilkMan ?? false) {
+      final path = (route ?? '').split('?').first;
+      if (path == AppRoutes.milkEntry) {
+        return null;
+      }
+      return const RouteSettings(name: AppRoutes.milkEntry);
+    }
+
     final permService = Get.isRegistered<PermissionService>() ? Get.find<PermissionService>() : null;
     final bool isSuperAdmin = (storageUser?.isSuperAdmin ?? false) || (permService?.isSuperAdmin ?? false);
     final bool isAdmin = isSuperAdmin || (storageUser?.isAdmin ?? false) || (permService?.isAdmin ?? false);
@@ -130,11 +140,12 @@ class RoutePermissionRegistry {
           superAdminOnly: true,
         );
       case AppRoutes.roles:
+        // Role Master is for Admin & Super Admin only, like the rest of the Masters menu.
         return PermissionGuardMiddleware(
           requiredModule: PermissionModules.role,
           requiredSubModule: PermissionSubModules.roleList,
           requiredAction: PermissionAction.view,
-          superAdminOnly: true,
+          adminOnly: true,
         );
       case AppRoutes.users:
         return PermissionGuardMiddleware(
@@ -202,6 +213,12 @@ class RoutePermissionRegistry {
           requiredModule: PermissionModules.milkMgmt,
           requiredSubModule: PermissionSubModules.milkProduction,
           requiredAction: PermissionAction.view,
+        );
+      case AppRoutes.milkEntry:
+        return PermissionGuardMiddleware(
+          requiredModule: PermissionModules.milkMgmt,
+          requiredSubModule: PermissionSubModules.milkProduction,
+          requiredAction: PermissionAction.add,
         );
       case AppRoutes.heats:
         return PermissionGuardMiddleware(

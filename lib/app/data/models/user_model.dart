@@ -49,6 +49,12 @@ class UserModel {
     return false;
   }
 
+  /// Returns true if this user holds the MilkMan role, which is limited to
+  /// recording milk. Ignores case, spaces, underscores and hyphens, so
+  /// "MilkMan", "milk man" and "MILK_MAN" all match.
+  bool get isMilkMan =>
+      role.toLowerCase().replaceAll(RegExp(r'[\s_\-]'), '') == 'milkman';
+
   /// Returns true if this user has Administrator privileges.
   bool get isAdmin {
     final r = role.toLowerCase().trim();

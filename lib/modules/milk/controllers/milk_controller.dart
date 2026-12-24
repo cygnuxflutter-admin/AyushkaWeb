@@ -73,6 +73,10 @@ class MilkController extends GetxController {
 
   Future<void> logout() => SessionManager.logout();
 
+  /// MilkMan users only record milk production: they see no lists, summaries
+  /// or alerts, so only the form's cow and worker lookups are loaded for them.
+  bool get isEntryOnlyUser => currentUser?.isMilkMan ?? false;
+
   // ---------------------------------------------------------------------------
   // ACTIVE GAUSHALA & LISTENERS
   // ---------------------------------------------------------------------------
@@ -801,7 +805,7 @@ class MilkController extends GetxController {
         );
       }
 
-      await refreshAll();
+      if (!isEntryOnlyUser) await refreshAll();
       return true;
     } catch (e) {
       CustomSnackbar.showError(
@@ -854,7 +858,7 @@ class MilkController extends GetxController {
         );
       }
 
-      await refreshAll();
+      if (!isEntryOnlyUser) await refreshAll();
       return true;
     } catch (e) {
       CustomSnackbar.showError(
@@ -1009,6 +1013,10 @@ class MilkController extends GetxController {
   }
 
   Future<void> refreshAll() async {
+    if (isEntryOnlyUser) {
+      await fetchAuxData();
+      return;
+    }
     await Future.wait([
       fetchDailySummary(),
       fetchProduction(),

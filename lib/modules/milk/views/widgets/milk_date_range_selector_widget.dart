@@ -154,8 +154,9 @@ class MilkDateRangeSelectorWidget extends StatelessWidget {
                         color: AppColors.primary,
                       ),
                       suffixIcon: Obx(() {
-                        if (controller.searchQuery.value.isEmpty)
+                        if (controller.searchQuery.value.isEmpty) {
                           return const SizedBox.shrink();
+                        }
                         return IconButton(
                           icon: const Icon(Icons.clear_rounded, size: 16),
                           tooltip: 'Clear search',

@@ -433,8 +433,8 @@ class MobileDrawer extends StatelessWidget {
                     bool isModVisible(String m) =>
                         isAdminUser || (perm != null && perm.isModuleVisible(m));
 
-                    // Roles is strictly visible ONLY to Super Administrators
-                    final bool hasRoleMaster = isSuperAdminUser;
+                    // Roles is visible to Admin & Super Admin (Master Catalogs is admin-only)
+                    final bool hasRoleMaster = isAdminUser;
                     final bool hasUserMaster = isModVisible(PermissionModules.user) &&
                         hasAccess(PermissionModules.user, PermissionSubModules.userList);
                     final bool hasWorkerMaster = isModVisible(PermissionModules.workerMgmt) &&

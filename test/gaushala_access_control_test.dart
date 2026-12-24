@@ -397,7 +397,15 @@ void main() {
       expect(find.text('Gaushalas'), findsNothing);
     });
 
-    testWidgets('WebSidebar and MobileDrawer show Roles strictly for Super Admin and hide for regular Admin', (tester) async {
+    testWidgets('WebSidebar and MobileDrawer show Roles for both Super Admin and regular Admin', (tester) async {
+      // Tall enough that the lazily built menu lists reach the Masters section.
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1.0;
+
       const superAdmin = UserModel(
         id: 'u-super-1',
         name: 'Super Admin',
@@ -432,10 +440,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Roles'), findsOneWidget);
 
-      // Regular Admin: Roles must NOT be visible in WebSidebar
+      // Regular Admin: Roles is visible in WebSidebar too
       await storageService.saveUser(regularAdmin);
       await tester.pumpWidget(
         GetMaterialApp(
+          key: const ValueKey('admin-sidebar'),
           home: Scaffold(
             body: Row(
               children: [
@@ -451,11 +460,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Roles'), findsNothing);
+      expect(find.text('Roles'), findsOneWidget);
 
-      // Regular Admin: Roles must NOT be visible in MobileDrawer
+      // Regular Admin: Roles is visible in MobileDrawer too
       await tester.pumpWidget(
         GetMaterialApp(
+          key: const ValueKey('admin-drawer'),
           home: Scaffold(
             drawer: MobileDrawer(
               currentUser: regularAdmin,
@@ -468,7 +478,7 @@ void main() {
       final scaffoldState = tester.state<ScaffoldState>(find.byType(Scaffold));
       scaffoldState.openDrawer();
       await tester.pumpAndSettle();
-      expect(find.text('Roles'), findsNothing);
+      expect(find.text('Roles'), findsOneWidget);
     });
   });
 }

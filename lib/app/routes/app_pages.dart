@@ -48,6 +48,7 @@ import '../modules/user/user_screen.dart';
 import '../modules/worker/worker_binding.dart';
 import '../modules/worker/worker_screen.dart';
 import '../modules/milk/milk_binding.dart';
+import '../modules/milk/milk_entry_screen.dart';
 import '../modules/milk/milk_main_view.dart';
 import '../modules/milk/milk_summary_binding.dart';
 import '../modules/milk/milk_summary_screen.dart';
@@ -83,6 +84,7 @@ class AppPages {
       name: AppRoutes.dashboard,
       page: () => const DashboardScreen(),
       binding: DashboardBinding(),
+      middlewares: [RoutePermissionRegistry.forRoute(AppRoutes.dashboard)],
       transition: kIsWeb ? Transition.noTransition : Transition.cupertino,
       transitionDuration: kIsWeb ? Duration.zero : const Duration(milliseconds: 250),
     ),
@@ -278,6 +280,14 @@ class AppPages {
       transitionDuration: kIsWeb ? Duration.zero : const Duration(milliseconds: 250),
     ),
     GetPage(
+      name: AppRoutes.milkEntry,
+      page: () => const MilkEntryScreen(),
+      binding: MilkBinding(),
+      middlewares: [RoutePermissionRegistry.forRoute(AppRoutes.milkEntry)],
+      transition: kIsWeb ? Transition.noTransition : Transition.cupertino,
+      transitionDuration: kIsWeb ? Duration.zero : const Duration(milliseconds: 250),
+    ),
+    GetPage(
       name: AppRoutes.heats,
       page: () => const HeatScreen(),
       binding: HeatBinding(),
@@ -297,12 +307,14 @@ class AppPages {
       name: AppRoutes.notifications,
       page: () => const NotificationScreen(),
       binding: NotificationBinding(),
+      middlewares: [RoutePermissionRegistry.forRoute(AppRoutes.notifications)],
       transition: kIsWeb ? Transition.noTransition : Transition.cupertino,
       transitionDuration: kIsWeb ? Duration.zero : const Duration(milliseconds: 250),
     ),
     GetPage(
       name: AppRoutes.forbidden,
       page: () => const ForbiddenScreen(),
+      middlewares: [RoutePermissionRegistry.forRoute(AppRoutes.forbidden)],
       transition: kIsWeb ? Transition.fadeIn : Transition.cupertino,
       transitionDuration: const Duration(milliseconds: 200),
     ),

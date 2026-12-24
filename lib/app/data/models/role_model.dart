@@ -12,6 +12,18 @@ class RoleModel {
     this.updatedAt,
   });
 
+  /// Canonical form used for role name comparisons: lower-cased with spaces,
+  /// underscores and hyphens removed, so "Super Admin", "super_admin" and
+  /// "SUPERADMIN" all compare equal.
+  static String normalizeName(String name) =>
+      name.toLowerCase().replaceAll(RegExp(r'[\s_\-]'), '');
+
+  /// True when this is the platform-level Super Admin role.
+  bool get isSuperAdminRole => normalizeName(roleName) == 'superadmin';
+
+  /// True when this is the Admin role.
+  bool get isAdminRole => normalizeName(roleName) == 'admin';
+
   factory RoleModel.fromJson(Map<String, dynamic> json) {
     return RoleModel(
       id: (json['_id'] ?? json['id']) as String? ?? '',

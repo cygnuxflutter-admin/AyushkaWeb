@@ -24,17 +24,49 @@ class RoleController extends GetxController {
   final PermissionService? _permissionService =
       Get.isRegistered<PermissionService>() ? Get.find<PermissionService>() : null;
 
+  /// Admin and Super Admin users bypass sub-module permission checks.
+  bool get isAdminUser =>
+      (_permissionService?.isAdmin ?? false) ||
+      (currentUser.value?.isAdmin ?? false) ||
+      (currentUser.value?.isSuperAdmin ?? false);
+
+  bool _can(bool Function(PermissionService service) check) {
+    if (isAdminUser) return true;
+    final service = _permissionService;
+    return service != null && check(service);
+  }
+
+  /// Role Master is open to Admin and Super Admin only.
+  bool get canViewRoles => isAdminUser;
+
   bool get canAddRole =>
-      _permissionService?.canAdd(PermissionModules.role, PermissionSubModules.roleList) ??
-      (currentUser.value?.isAdmin ?? false);
+      _can((s) => s.canAdd(PermissionModules.role, PermissionSubModules.roleList));
 
   bool get canEditRole =>
-      _permissionService?.canEdit(PermissionModules.role, PermissionSubModules.roleList) ??
-      (currentUser.value?.isAdmin ?? false);
+      _can((s) => s.canEdit(PermissionModules.role, PermissionSubModules.roleList));
 
   bool get canDeleteRole =>
-      _permissionService?.canDelete(PermissionModules.role, PermissionSubModules.roleList) ??
-      (currentUser.value?.isAdmin ?? false);
+      _can((s) => s.canDelete(PermissionModules.role, PermissionSubModules.roleList));
+
+  /// The Super Admin role is never editable or deletable, and the Admin role
+  /// can only be managed by an Admin or Super Admin.
+  bool _isRoleManageable(RoleModel role) {
+    if (role.isSuperAdminRole) return false;
+    if (role.isAdminRole && !isAdminUser) return false;
+    return true;
+  }
+
+  bool canEditRoleItem(RoleModel role) => canEditRole && _isRoleManageable(role);
+
+  bool canDeleteRoleItem(RoleModel role) => canDeleteRole && _isRoleManageable(role);
+
+  /// Shared validator for the "Role Name" field in the add and edit forms.
+  static String? validateRoleName(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Role name is required';
+    }
+    return null;
+  }
 
   // Static in-memory cache to prevent flickering / repeated loading animations on navigation
   static final List<RoleModel> _cachedRoles = [];
@@ -48,6 +80,9 @@ class RoleController extends GetxController {
   final RxList<RoleModel> roles = <RoleModel>[].obs;
   final RxString searchQuery = ''.obs;
 
+  /// True when the roles list could not be loaded and there is nothing to show.
+  final RxBool hasLoadError = false.obs;
+
   // Pagination states
   final RxInt currentPage = 1.obs;
   final RxInt rowsPerPage = 5.obs;
@@ -55,11 +90,7 @@ class RoleController extends GetxController {
   List<RoleModel> get filteredRoles {
     final query = searchQuery.value.trim().toLowerCase();
     if (query.isEmpty) return roles;
-    return roles.where((r) {
-      final nameMatches = r.roleName.toLowerCase().contains(query);
-      final idMatches = r.id.toLowerCase().contains(query);
-      return nameMatches || idMatches;
-    }).toList();
+    return roles.where((r) => r.roleName.toLowerCase().contains(query)).toList();
   }
 
   List<RoleModel> get paginatedRoles {
@@ -109,11 +140,11 @@ class RoleController extends GetxController {
     super.onInit();
     SessionManager.registerCache('role', _cachedRoles.clear);
     _loadUser();
-    if (currentUser.value != null && !currentUser.value!.isSuperAdmin) {
+    if (currentUser.value != null && !canViewRoles) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         CustomSnackbar.showWarning(
           title: 'Access Restricted',
-          message: 'Only Super Administrators can manage roles.',
+          message: 'Only Admins can manage roles.',
         );
         Get.offAllNamed(AppRoutes.dashboard);
       });
@@ -154,10 +185,9 @@ class RoleController extends GetxController {
     }
     try {
       final result = await _apiService.getRoles();
-      _cachedRoles
-        ..clear()
-        ..addAll(result);
+      hasLoadError.value = false;
       roles.assignAll(result);
+      _syncCache();
       if (isManualRefresh) {
         CustomSnackbar.showSuccess(
           title: 'Refreshed',
@@ -165,11 +195,22 @@ class RoleController extends GetxController {
         );
       }
     } catch (e) {
-      // Dio interceptor handles the error snackbar
+      // The Dio interceptor already shows the server message in a snackbar.
+      // Keep any roles already on screen; otherwise offer an inline retry.
+      if (roles.isEmpty) {
+        hasLoadError.value = true;
+      }
     } finally {
       isLoading.value = false;
       isRefreshing.value = false;
     }
+  }
+
+  /// Retries the initial load after a failure.
+  Future<void> retryFetchRoles() async {
+    if (isLoading.value) return;
+    hasLoadError.value = false;
+    await fetchRoles(showLoading: true);
   }
 
   /// User-initiated refresh action (triggers shimmer + spinning icon)
@@ -177,6 +218,24 @@ class RoleController extends GetxController {
     if (isLoading.value || isRefreshing.value) return;
     mobileLimit.value = 10;
     await fetchRoles(showLoading: true, isManualRefresh: true);
+  }
+
+  void _syncCache() {
+    _cachedRoles
+      ..clear()
+      ..addAll(roles);
+  }
+
+  /// Inserts [role] at its alphabetical position, matching the server's
+  /// ascending roleName order without reshuffling the rest of the list.
+  void _insertSorted(RoleModel role) {
+    final name = role.roleName.toLowerCase();
+    final index = roles.indexWhere((r) => r.roleName.toLowerCase().compareTo(name) > 0);
+    if (index == -1) {
+      roles.add(role);
+    } else {
+      roles.insert(index, role);
+    }
   }
 
   /// Creates a new role via POST /api/v1/roles
@@ -192,10 +251,11 @@ class RoleController extends GetxController {
     isSubmitting.value = true;
     try {
       final newRole = await _apiService.createRole(roleName.trim());
-      _cachedRoles.insert(0, newRole);
-      roles.insert(0, newRole);
+      _insertSorted(newRole);
+      _syncCache();
       return true;
     } catch (e) {
+      // Interceptor shows the server message
       return false;
     } finally {
       isSubmitting.value = false;
@@ -215,32 +275,33 @@ class RoleController extends GetxController {
     isSubmitting.value = true;
     try {
       final updated = await _apiService.updateRole(id, roleName.trim());
-      final index = roles.indexWhere((r) => r.id == id);
-      if (index != -1) {
-        roles[index] = updated;
-      }
+      roles.removeWhere((r) => r.id == id);
+      _insertSorted(updated);
+      _syncCache();
       return true;
     } catch (e) {
+      // Interceptor shows the server message
       return false;
     } finally {
       isSubmitting.value = false;
     }
   }
 
-  /// Deletes a role via DELETE /api/v1/roles/:id
+  /// Deletes a role via POST /api/v1/roles/:id/delete
   Future<void> deleteRole(String id) async {
     isLoading.value = true;
     try {
       final success = await _apiService.deleteRole(id);
       if (success) {
         roles.removeWhere((r) => r.id == id);
+        _syncCache();
         CustomSnackbar.showSuccess(
           title: 'Role Deleted',
           message: 'Role was removed successfully.',
         );
       }
     } catch (e) {
-      // Interceptor handles error
+      // Interceptor shows the server message
     } finally {
       isLoading.value = false;
     }
@@ -328,15 +389,7 @@ class RoleController extends GetxController {
                     label: 'Role Name',
                     hint: 'e.g. Manager, Doctor, Supervisor',
                     prefixIcon: const Icon(Icons.badge_outlined, size: 20),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Role name is required';
-                      }
-                      if (val.trim().length < 2) {
-                        return 'Role name must be at least 2 characters';
-                      }
-                      return null;
-                    },
+                    validator: validateRoleName,
                   ),
                   const SizedBox(height: 24),
                   Row(
@@ -393,7 +446,7 @@ class RoleController extends GetxController {
 
   /// Open Dialog to Edit Role
   void openEditRoleDialog(BuildContext context, RoleModel role) {
-    if (!canEditRole) {
+    if (!canEditRoleItem(role)) {
       CustomSnackbar.showWarning(
         title: 'Access Denied',
         message: 'You do not have permission to edit roles.',
@@ -465,7 +518,7 @@ class RoleController extends GetxController {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Update the title and permissions for "${role.roleName}".',
+                    'Rename the role "${role.roleName}".',
                     style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight),
                   ),
                   const SizedBox(height: 20),
@@ -474,15 +527,7 @@ class RoleController extends GetxController {
                     label: 'Role Name',
                     hint: 'e.g. Manager, Doctor, Supervisor',
                     prefixIcon: const Icon(Icons.badge_outlined, size: 20),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Role name is required';
-                      }
-                      if (val.trim().length < 2) {
-                        return 'Role name must be at least 2 characters';
-                      }
-                      return null;
-                    },
+                    validator: validateRoleName,
                   ),
                   const SizedBox(height: 24),
                   Row(
@@ -539,7 +584,7 @@ class RoleController extends GetxController {
 
   /// Confirm Delete Role
   void confirmDeleteRole(BuildContext context, RoleModel role) {
-    if (!canDeleteRole) {
+    if (!canDeleteRoleItem(role)) {
       CustomSnackbar.showWarning(
         title: 'Access Denied',
         message: 'You do not have permission to delete roles.',

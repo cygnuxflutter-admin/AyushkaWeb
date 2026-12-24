@@ -28,6 +28,7 @@ abstract class AppRoutes {
   static const String departments = '/departments';
   static const String milk = '/milk';
   static const String milkSummary = '/milk-summary';
+  static const String milkEntry = '/milk-entry';
   static const String forbidden = '/403-forbidden';
   static const String userPermissions = '/user-permissions';
   static const String moduleManagement = '/module-management';

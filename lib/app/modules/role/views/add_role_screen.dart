@@ -64,15 +64,7 @@ class _AddRoleScreenState extends State<AddRoleScreen> {
             label: 'Role Name *',
             hint: 'e.g. Manager, Doctor, Supervisor',
             prefixIcon: const Icon(Icons.badge_outlined, size: 20),
-            validator: (val) {
-              if (val == null || val.trim().isEmpty) {
-                return 'Role name is required';
-              }
-              if (val.trim().length < 2) {
-                return 'Role name must be at least 2 characters';
-              }
-              return null;
-            },
+            validator: RoleController.validateRoleName,
           ),
         ],
       ),
