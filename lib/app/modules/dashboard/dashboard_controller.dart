@@ -565,6 +565,7 @@ class DashboardController extends GetxController {
     required List<String> cowIds,
     required String targetShedId,
     String reason = 'Initial Shed Allocation',
+    DateTime? transferDate,
   }) async {
     final gId = _currentGaushalaId;
     if (gId == null || gId.isEmpty) {
@@ -589,7 +590,7 @@ class DashboardController extends GetxController {
         cowIds: cowIds,
         toShedId: targetShedId.trim(),
         reason: reason.trim(),
-        transferDate: DateTime.now().toIso8601String().substring(0, 10),
+        transferDate: (transferDate ?? DateTime.now()).toIso8601String().substring(0, 10),
       );
 
       await _apiService.transferCowShed(req);

@@ -65,6 +65,7 @@ class _QuickAssignShedDialogState extends State<QuickAssignShedDialog> {
   bool _isLoadingSheds = true;
   bool _isSubmitting = false;
 
+  final ScrollController _cattleScrollController = ScrollController();
   late final TextEditingController _reasonController;
   DateTime _transferDate = DateTime.now();
 
@@ -93,6 +94,7 @@ class _QuickAssignShedDialogState extends State<QuickAssignShedDialog> {
 
   @override
   void dispose() {
+    _cattleScrollController.dispose();
     _reasonController.dispose();
     super.dispose();
   }
@@ -104,15 +106,19 @@ class _QuickAssignShedDialogState extends State<QuickAssignShedDialog> {
       if (mounted) {
         setState(() {
           _sheds.assignAll(list);
-          if (_sheds.isNotEmpty) {
-            _selectedShed = _sheds.first;
-          }
           _isLoadingSheds = false;
         });
       }
     } catch (_) {
       if (mounted) setState(() => _isLoadingSheds = false);
     }
+  }
+
+  String get _submitLabel {
+    if (_isSubmitting) return 'Allocating...';
+    final shed = _selectedShed;
+    if (shed == null) return 'Select a shed';
+    return 'Assign ${_selectedCowIds.length} to ${shed.display}';
   }
 
   Future<void> _pickDate() async {
@@ -151,6 +157,7 @@ class _QuickAssignShedDialogState extends State<QuickAssignShedDialog> {
       reason: _reasonController.text.trim().isNotEmpty
           ? _reasonController.text.trim()
           : 'Initial Shed Allocation',
+      transferDate: _transferDate,
     );
 
     if (mounted) {
@@ -174,166 +181,7 @@ class _QuickAssignShedDialogState extends State<QuickAssignShedDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-                      // 1. Cattle Selection Section
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            isMultiCow ? 'SELECT CATTLE (${_selectedCowIds.length}/${widget.unassignedCows.length})' : 'TARGET CATTLE',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.5,
-                              color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                            ),
-                          ),
-                          if (isMultiCow)
-                            InkWell(
-                              onTap: () {
-                                setState(() {
-                                  if (_selectedCowIds.length == widget.unassignedCows.length) {
-                                    _selectedCowIds.clear();
-                                    if (widget.unassignedCows.isNotEmpty) {
-                                      _selectedCowIds.add(widget.unassignedCows.first.id);
-                                    }
-                                  } else {
-                                    _selectedCowIds.addAll(widget.unassignedCows.map((c) => c.id));
-                                  }
-                                });
-                              },
-                              child: Text(
-                                _selectedCowIds.length == widget.unassignedCows.length ? 'Deselect All' : 'Select All',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-
-                      // Cow Cards
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: isDark ? AppColors.cardDark : const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                          ),
-                        ),
-                        child: Column(
-                          children: widget.unassignedCows.map((cow) {
-                            final isSelected = _selectedCowIds.contains(cow.id);
-                            return InkWell(
-                              borderRadius: BorderRadius.circular(8),
-                              onTap: () {
-                                setState(() {
-                                  if (isMultiCow) {
-                                    if (isSelected) {
-                                      if (_selectedCowIds.length > 1) {
-                                        _selectedCowIds.remove(cow.id);
-                                      }
-                                    } else {
-                                      _selectedCowIds.add(cow.id);
-                                    }
-                                  } else {
-                                    _selectedCowIds.clear();
-                                    _selectedCowIds.add(cow.id);
-                                  }
-                                });
-                              },
-                              child: Container(
-                                margin: const EdgeInsets.symmetric(vertical: 4),
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? (isDark ? const Color(0xFF2E2211) : const Color(0xFFFEF3C7))
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? const Color(0xFFF59E0B)
-                                        : (isDark ? AppColors.borderDark.withValues(alpha: 0.3) : AppColors.borderLight),
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      isSelected
-                                          ? Icons.check_circle_rounded
-                                          : Icons.radio_button_unchecked_rounded,
-                                      size: 18,
-                                      color: isSelected ? const Color(0xFFD97706) : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.primary.withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        cow.tagId,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: AppColors.primary,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            cow.calfName != null && cow.calfName!.isNotEmpty
-                                                ? cow.calfName!
-                                                : (cow.breed?.breedName ?? 'Cattle'),
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 13,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          Text(
-                                            '${cow.isFemale ? "Female" : "Male"}${cow.breed != null ? " • ${cow.breed!.breedName}" : ""}',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFEF4444).withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: const Text(
-                                        'No Shed',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
-                                          color: Color(0xFFDC2626),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-
-                      // 2. Target Shed Dropdown
+                      // 1. Target Shed Dropdown
                       Text(
                         'DESTINATION SHED *',
                         style: TextStyle(
@@ -389,6 +237,7 @@ class _QuickAssignShedDialogState extends State<QuickAssignShedDialog> {
                           child: DropdownButtonHideUnderline(
                             child: DropdownButton<ShedModel>(
                               value: _selectedShed,
+                              hint: const Text('Select shed', style: TextStyle(fontSize: 13.5)),
                               isExpanded: true,
                               icon: const Icon(Icons.keyboard_arrow_down_rounded),
                               items: _sheds.map((s) {
@@ -412,6 +261,175 @@ class _QuickAssignShedDialogState extends State<QuickAssignShedDialog> {
                             ),
                           ),
                         ),
+                      const SizedBox(height: 18),
+
+                      // 2. Cattle Selection Section
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              isMultiCow ? 'SELECT CATTLE (${_selectedCowIds.length}/${widget.unassignedCows.length})' : 'TARGET CATTLE',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                                color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                              ),
+                            ),
+                          ),
+                          if (isMultiCow)
+                            InkWell(
+                              onTap: () {
+                                setState(() {
+                                  if (_selectedCowIds.length == widget.unassignedCows.length) {
+                                    _selectedCowIds.clear();
+                                    if (widget.unassignedCows.isNotEmpty) {
+                                      _selectedCowIds.add(widget.unassignedCows.first.id);
+                                    }
+                                  } else {
+                                    _selectedCowIds.addAll(widget.unassignedCows.map((c) => c.id));
+                                  }
+                                });
+                              },
+                              child: Text(
+                                _selectedCowIds.length == widget.unassignedCows.length ? 'Deselect All' : 'Select All',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Cow Cards
+                      Container(
+                        constraints: const BoxConstraints(maxHeight: 260),
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: isDark ? AppColors.cardDark : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                          ),
+                        ),
+                        child: Scrollbar(
+                          controller: _cattleScrollController,
+                          thumbVisibility: true,
+                          child: SingleChildScrollView(
+                            controller: _cattleScrollController,
+                            child: Column(
+                              children: widget.unassignedCows.map((cow) {
+                                final isSelected = _selectedCowIds.contains(cow.id);
+                                return InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () {
+                                    setState(() {
+                                      if (isMultiCow) {
+                                        if (isSelected) {
+                                          if (_selectedCowIds.length > 1) {
+                                            _selectedCowIds.remove(cow.id);
+                                          }
+                                        } else {
+                                          _selectedCowIds.add(cow.id);
+                                        }
+                                      } else {
+                                        _selectedCowIds.clear();
+                                        _selectedCowIds.add(cow.id);
+                                      }
+                                    });
+                                  },
+                                  child: Container(
+                                    margin: const EdgeInsets.symmetric(vertical: 4),
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? (isDark ? const Color(0xFF2E2211) : const Color(0xFFFEF3C7))
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: isSelected
+                                            ? const Color(0xFFF59E0B)
+                                            : (isDark ? AppColors.borderDark.withValues(alpha: 0.3) : AppColors.borderLight),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          isSelected
+                                              ? Icons.check_circle_rounded
+                                              : Icons.radio_button_unchecked_rounded,
+                                          size: 18,
+                                          color: isSelected ? const Color(0xFFD97706) : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.primary.withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            cow.tagId,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12,
+                                              color: AppColors.primary,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                cow.calfName != null && cow.calfName!.isNotEmpty
+                                                    ? cow.calfName!
+                                                    : (cow.breed?.breedName ?? 'Cattle'),
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 13,
+                                                ),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              Text(
+                                                '${cow.isFemale ? "Female" : "Male"}${cow.breed != null ? " • ${cow.breed!.breedName}" : ""}',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(4),
+                                          ),
+                                          child: const Text(
+                                            'No Shed',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFFDC2626),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 18),
 
                       // 3. Reason Field & Quick Chips
@@ -501,11 +519,11 @@ class _QuickAssignShedDialogState extends State<QuickAssignShedDialog> {
               Expanded(
                 flex: 2,
                 child: CustomButton(
-                  text: _isSubmitting ? 'Allocating...' : 'Assign Shed (${_selectedCowIds.length})',
+                  text: _submitLabel,
                   icon: PhosphorIconsRegular.checkCircle,
                   height: 44,
                   isLoading: _isSubmitting,
-                  onPressed: (_isSubmitting || _sheds.isEmpty || _selectedCowIds.isEmpty)
+                  onPressed: (_isSubmitting || _selectedShed == null || _selectedCowIds.isEmpty)
                       ? null
                       : _handleSubmit,
                 ),
@@ -524,11 +542,11 @@ class _QuickAssignShedDialogState extends State<QuickAssignShedDialog> {
               ),
               const SizedBox(width: 12),
               CustomButton(
-                text: _isSubmitting ? 'Allocating...' : 'Assign Shed (${_selectedCowIds.length})',
+                text: _submitLabel,
                 icon: PhosphorIconsRegular.checkCircle,
                 height: 42,
                 isLoading: _isSubmitting,
-                onPressed: (_isSubmitting || _sheds.isEmpty || _selectedCowIds.isEmpty)
+                onPressed: (_isSubmitting || _selectedShed == null || _selectedCowIds.isEmpty)
                     ? null
                     : _handleSubmit,
               ),
