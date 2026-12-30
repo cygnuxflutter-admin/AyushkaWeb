@@ -800,6 +800,21 @@ class CowReproductionReportScreen
     return MenuAnchor(
       key: ValueKey('columns_${tab.key}'),
       menuChildren: [
+        MenuItemButton(
+          closeOnActivate: false,
+          leadingIcon: const Icon(PhosphorIconsRegular.checkSquare, size: 16),
+          onPressed: visible.length == tab.columns.length
+              ? null
+              : controller.selectAllColumns,
+          child: const Text('Select All'),
+        ),
+        MenuItemButton(
+          closeOnActivate: false,
+          leadingIcon: const Icon(PhosphorIconsRegular.square, size: 16),
+          onPressed: visible.length == 1 ? null : controller.clearAllColumns,
+          child: const Text('Clear All'),
+        ),
+        const Divider(height: 1),
         for (final c in tab.columns)
           CheckboxMenuButton(
             value: visible.contains(c.id),

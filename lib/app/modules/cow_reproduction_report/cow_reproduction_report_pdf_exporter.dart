@@ -49,6 +49,7 @@ class CowReproductionReportPdfExporter {
     String? selectedShedLabel,
     DateTime? startDate,
     DateTime? endDate,
+    bool groupByShed = true,
   }) async {
     final Uint8List bytes = await generatePdfBytes(
       tab: tab,
@@ -60,6 +61,7 @@ class CowReproductionReportPdfExporter {
       selectedShedLabel: selectedShedLabel,
       startDate: startDate,
       endDate: endDate,
+      groupByShed: groupByShed,
     );
 
     await FileDownloadHelper.download(
@@ -81,6 +83,7 @@ class CowReproductionReportPdfExporter {
     String? selectedShedLabel,
     DateTime? startDate,
     DateTime? endDate,
+    bool groupByShed = true,
   }) async {
     final String filterLabel = resolveFilterLabel(
       isMilking: selectedIsMilking,
@@ -97,8 +100,11 @@ class CowReproductionReportPdfExporter {
       author: 'Ayushka Dairy & Livestock Management',
     );
 
-    final List<ReportShedData> groups =
-        data.sheds.isNotEmpty ? data.sheds : [ReportShedData(rows: data.rows)];
+    // Same layout as the screen: one table per shed only when grouping is
+    // on, otherwise a single list numbered across all sheds.
+    final List<ReportShedData> groups = groupByShed && data.sheds.isNotEmpty
+        ? data.sheds
+        : [ReportShedData(rows: _flatRows(data))];
 
     for (final ReportShedData group in groups) {
       final String locationLabel = _resolveLocationLabel(
@@ -167,6 +173,12 @@ class CowReproductionReportPdfExporter {
 
     return pdf.save();
   }
+
+  /// All rows as one list. Falls back to the shed rows if the flat list is
+  /// missing.
+  static List<ReportRowData> _flatRows(ReportData data) => data.rows.isNotEmpty
+      ? data.rows
+      : [for (final s in data.sheds) ...s.rows];
 
   /// Label for the selected date range, or '' when no range is selected.
   static String formatDateRange(String label, DateTime? start, DateTime? end) {

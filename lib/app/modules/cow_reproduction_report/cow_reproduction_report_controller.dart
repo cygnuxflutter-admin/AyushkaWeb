@@ -312,6 +312,7 @@ class CowReproductionReportController extends GetxController {
         selectedShedLabel: selectedShedNumber.value,
         startDate: startDate.value,
         endDate: endDate.value,
+        groupByShed: groupByShed.value,
       );
       CustomSnackbar.showSuccess(
         title: 'PDF Downloaded',
@@ -377,6 +378,18 @@ class CowReproductionReportController extends GetxController {
     final ids = visibleColumns.map((c) => c.id).toList();
     if (!ids.remove(columnId)) ids.add(columnId);
     if (ids.isNotEmpty) _setVisibleColumns(ids);
+  }
+
+  void selectAllColumns() =>
+      _setVisibleColumns(currentTab.columns.map((c) => c.id).toList());
+
+  /// Hides every column except Cow ID, as one column always has to stay.
+  void clearAllColumns() {
+    final columns = currentTab.columns;
+    final keep = columns.any((c) => c.id == ReportColumn.cowId.id)
+        ? ReportColumn.cowId.id
+        : columns.first.id;
+    _setVisibleColumns([keep]);
   }
 
   void resetColumns() {

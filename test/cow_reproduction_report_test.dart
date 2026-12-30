@@ -33,8 +33,10 @@ Future<Uint8List> _pdf(
   DeliveryReportResponse report, {
   List<ReportColumn>? columns,
   bool range = false,
+  bool groupByShed = true,
 }) =>
     _Exporter.generatePdfBytes(
+      groupByShed: groupByShed,
       tab: _deliveryTab,
       data: ReportData.delivery(report),
       columns: columns ?? _defaults(_deliveryTab),
@@ -208,6 +210,18 @@ void main() {
         DeliveryReportShedGroup(shedName: 'B', rows: [_row('2')]),
       ]));
       expect(_pageCount(bytes), 2);
+    });
+
+    test('sheds share one list when grouping is off', () async {
+      final report = DeliveryReportResponse(sheds: [
+        DeliveryReportShedGroup(shedName: 'A', rows: [_row('1')]),
+        DeliveryReportShedGroup(shedName: 'B', rows: [_row('2')]),
+      ], rows: [
+        _row('1'),
+        _row('2'),
+      ]);
+      expect(_pageCount(await _pdf(report, groupByShed: false)), 1);
+      expect(_pageCount(await _pdf(report)), 2);
     });
 
     test('column widths always fill the half-page table', () {
@@ -463,6 +477,13 @@ void main() {
     expect(controller.visibleColumns.map((c) => c.id), ['deliveryTime']);
     await tester.pumpAndSettle();
     expect(find.text('Columns (1/9)'), findsOneWidget);
+    await tester.tap(find.widgetWithText(MenuItemButton, 'Select All'));
+    await tester.pumpAndSettle();
+    expect(find.text('Columns (9/9)'), findsOneWidget);
+    await tester.tap(find.widgetWithText(MenuItemButton, 'Clear All'));
+    await tester.pumpAndSettle();
+    expect(controller.visibleColumns.map((c) => c.id), ['cowId']);
+    expect(storage.savedColumns['delivery'], ['cowId']);
     controller.resetColumns();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Columns (4/9)')); // closes the menu
